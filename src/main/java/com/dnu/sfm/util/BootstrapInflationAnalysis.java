@@ -7,6 +7,16 @@ import java.util.concurrent.ThreadLocalRandom;
 public class BootstrapInflationAnalysis {
 
     /**
+     * Reference series of Ukraine's headline annual CPI (Dec-to-Dec, %) used
+     * for the estimation demo and as the offline fallback input for the home
+     * page savings projection block when no live NBU data can be resolved.
+     */
+    public static final double[] UKRAINE_ANNUAL_CPI_2007_2025 = {
+            16.6, 22.3, 12.3, 9.1, 4.6, -0.2, 0.5, 24.9, 43.3, 12.4,
+            13.7, 9.8, 4.1, 5.00, 10.00, 26.6, 5.1, 12.00, 12.00
+    };
+
+    /**
      * Клас для збереження та виведення результатів аналізу.
      */
     public record BootstrapReport(
@@ -108,16 +118,4 @@ public class BootstrapInflationAnalysis {
         );
     }
 
-    public static void main(String[] args) {
-        double[] historicalInflation = {
-                16.6, 22.3, 12.3, 9.1, 4.6, -0.2, 0.5, 24.9, 43.3, 12.4,
-                13.7, 9.8, 4.1, 5.00, 10.00, 26.6, 5.1, 12.00, 12.00
-        };
-
-        // Розрахунок для 100_000 бутстрап-вибірок і 95% довірчого інтервалу
-        BootstrapReport report = analyze(historicalInflation, 100_000, 0.95);
-
-        System.out.println("=== РЕЗУЛЬТАТ БУТСТРАП-АНАЛІЗУ ===");
-        System.out.println(report);
-    }
 }

@@ -2,17 +2,28 @@ package com.dnu.sfm.controller;
 
 
 import com.dnu.sfm.client.NbuExchangeRateClient;
+import com.dnu.sfm.dto.InflationEstimateDto;
+import com.dnu.sfm.dto.PortfolioSummaryDto;
+import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
+import com.dnu.sfm.service.InflationEstimateService;
 import com.dnu.sfm.service.PortfolioValuationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -24,6 +35,8 @@ public class HomeController {
 
     private final NbuExchangeRateClient nbuExchangeRateClient;
     private final PortfolioValuationService portfolioValuationService;
+    private final InflationEstimateService inflationEstimateService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping({"/", "home"})
     public String home(Model model) {
@@ -44,13 +57,48 @@ public class HomeController {
         model.addAttribute("ratesDate", today);
         model.addAttribute("exchangeRates", todayRates);
 
+        Map<String, Double> balancesByCurrency = new LinkedHashMap<>();
         try {
-            model.addAttribute("portfolioSummary", portfolioValuationService.getPortfolioSummary());
+            PortfolioSummaryDto summary = portfolioValuationService.getPortfolioSummary();
+            model.addAttribute("portfolioSummary", summary);
+            if (summary != null && summary.balancesByCurrency() != null) {
+                summary.balancesByCurrency().forEach((currency, balance) ->
+                        balancesByCurrency.put(currency.name(), balance.doubleValue()));
+            }
         } catch (Exception ex) {
             log.warn("Failed to compute portfolio summary: {}", ex.getMessage());
         }
 
+        try {
+            // Per-currency balances pre-fill the PV input of the savings block (numbers only)
+            model.addAttribute("balancesJson", objectMapper.writeValueAsString(balancesByCurrency));
+            // The default (UAH) estimate ships inline; other currencies load on demand via the API below
+            InflationEstimateDto estimate = inflationEstimateService.getInflationEstimate(Currency.UAH);
+            model.addAttribute("estimateJson", objectMapper.writeValueAsString(estimate));
+        } catch (Exception ex) {
+            log.warn("Failed to prepare the savings projection payload: {}", ex.getMessage());
+        }
+
         return "home";
+    }
+
+    /**
+     * Bootstrap inflation estimate for one currency's own economy:
+     * UAH - NBU annual CPI, EUR - World Bank Euro Area, USD - StatBureau US.
+     * Responds 204 (no content) when no reliable series could be resolved,
+     * and 400 for an unknown currency code.
+     */
+    @GetMapping("/api/inflation/estimate")
+    @ResponseBody
+    public ResponseEntity<InflationEstimateDto> inflationEstimate(@RequestParam String currency) {
+        Currency parsed;
+        try {
+            parsed = Currency.valueOf(currency.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().build();
+        }
+        InflationEstimateDto estimate = inflationEstimateService.getInflationEstimate(parsed);
+        return estimate != null ? ResponseEntity.ok(estimate) : ResponseEntity.noContent().build();
     }
 
     @GetMapping({"/interest-calculator", "interest-calc"})
