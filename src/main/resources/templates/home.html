@@ -223,6 +223,156 @@
         </div>
     </div>
 
+    <!-- ============================================== -->
+    <!--  SAVINGS FUTURE VALUE PROJECTION               -->
+    <!--  (per-currency bootstrap inflation estimate,   -->
+    <!--   FV = PV / (1 + r)^n)                         -->
+    <!-- ============================================== -->
+    <div class="card border-0 shadow-sm bg-white mb-4" id="savingsFvBlock">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="card-title mb-0 fw-bold">
+                <i class="bi bi-graph-up-arrow me-2 text-primary"></i>
+                Savings Future Value Projection
+            </h5>
+            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle fs-6 fw-semibold">
+                FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup>
+            </span>
+        </div>
+        <div class="card-body p-4">
+
+            <div class="row g-4">
+                <!-- Left: user inputs -->
+                <div class="col-lg-4">
+                    <label class="form-label" for="fvAmount">Saved amount today (PV)</label>
+                    <div class="input-group mb-1">
+                        <span class="input-group-text" id="fvCurrencySymbol">&#8372;</span>
+                        <input type="number" class="form-control" id="fvAmount" value="0" min="0" step="100"
+                               aria-label="Saved amount" title="Saved amount today (PV)">
+                        <select class="form-select" id="fvCurrency" style="max-width: 6.5rem;"
+                                aria-label="Savings currency" title="Savings currency">
+                            <option value="UAH" selected>UAH</option>
+                            <option value="USD">USD</option>
+                            <option value="EUR">EUR</option>
+                        </select>
+                    </div>
+                    <div class="form-text text-muted mb-3" id="fvBalanceHint" style="font-size: 0.75rem;">
+                        Loading your saved balance&hellip;
+                    </div>
+
+                    <label class="form-label d-flex justify-content-between align-items-center" for="fvYears">
+                        <span>Time horizon (n)</span>
+                        <span class="badge bg-primary" id="fvYearsLabel">10 years</span>
+                    </label>
+                    <input type="range" class="form-range" id="fvYears" min="1" max="30" step="1" value="10"
+                           aria-label="Number of years" title="Number of years (n)">
+                    <div class="d-flex justify-content-between text-muted small">
+                        <span>1 year</span>
+                        <span>30 years</span>
+                    </div>
+
+                    <!-- Formula box -->
+                    <div class="border-start border-primary border-4 bg-light p-3 rounded-end mt-4">
+                        <div class="text-center fs-5 fw-semibold text-dark" style="font-family: 'Times New Roman', Times, serif;">
+                            FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup>
+                        </div>
+                        <ul class="list-unstyled text-muted small mt-2 mb-0">
+                            <li><strong>FV</strong> &mdash; purchasing power of the savings in n years (in today's money)</li>
+                            <li><strong>PV</strong> &mdash; saved amount today</li>
+                            <li><strong>r</strong> &mdash; estimated annual inflation (bootstrap mean)</li>
+                            <li><strong>n</strong> &mdash; number of years</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Right: scenario results + chart -->
+                <div class="col-lg-8" id="fvResultsColumn">
+
+                    <!-- Loading state while a currency's estimate is fetched -->
+                    <div id="fvLoading" class="text-center text-muted py-4" style="display: none;">
+                        <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+                        Loading inflation estimate&hellip;
+                    </div>
+
+                    <!-- Unavailable state when no series could be resolved for the currency -->
+                    <div id="fvUnavailable" class="alert alert-warning shadow-sm mb-0" style="display: none;">
+                        <i class="bi bi-exclamation-circle-fill me-2"></i>
+                        <span id="fvUnavailableText">No inflation estimate available.</span>
+                    </div>
+
+                    <div id="fvResultsBody">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <div class="card h-100 border-0 bg-danger-subtle shadow-sm">
+                                    <div class="card-body text-center p-3">
+                                        <div class="small fw-semibold text-uppercase text-danger-emphasis">
+                                            <i class="bi bi-arrow-down-right-circle me-1"></i>Pessimistic
+                                        </div>
+                                        <div class="fs-4 fw-bold text-danger-emphasis mt-1" id="fvPessimistic">&ndash;</div>
+                                        <div class="text-secondary small">
+                                            high inflation &middot; <span id="fvPessimisticRate">&ndash;</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card h-100 border-0 bg-primary-subtle shadow-sm">
+                                    <div class="card-body text-center p-3">
+                                        <div class="small fw-semibold text-uppercase text-primary-emphasis">
+                                            <i class="bi bi-bar-chart-line me-1"></i>Expected
+                                        </div>
+                                        <div class="fs-4 fw-bold text-primary-emphasis mt-1" id="fvExpected">&ndash;</div>
+                                        <div class="text-secondary small">
+                                            bootstrap mean &middot; <span id="fvExpectedRate">&ndash;</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card h-100 border-0 bg-success-subtle shadow-sm">
+                                    <div class="card-body text-center p-3">
+                                        <div class="small fw-semibold text-uppercase text-success-emphasis">
+                                            <i class="bi bi-arrow-up-right-circle me-1"></i>Optimistic
+                                        </div>
+                                        <div class="fs-4 fw-bold text-success-emphasis mt-1" id="fvOptimistic">&ndash;</div>
+                                        <div class="text-secondary small">
+                                            low inflation &middot; <span id="fvOptimisticRate">&ndash;</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-white py-3">
+                                <h6 class="mb-0 fw-bold">
+                                    <i class="bi bi-graph-up me-2 text-primary"></i>
+                                    Future purchasing power of <span class="text-dark" id="fvChartPvCaption">&ndash;</span>
+                                    over time &mdash; 3 scenarios
+                                </h6>
+                            </div>
+                            <div class="card-body p-4">
+                                <div style="height: 360px; position: relative;">
+                                    <canvas id="savingsFvChart"></canvas>
+                                </div>
+                                <div class="d-flex flex-wrap gap-4 mt-3 small text-secondary">
+                                    <span><span class="chart-legend-dot" style="background-color: rgb(220, 53, 69);"></span> Pessimistic (upper bound)</span>
+                                    <span><span class="chart-legend-dot" style="background-color: rgb(13, 110, 253);"></span> Expected (bootstrap mean)</span>
+                                    <span><span class="chart-legend-dot" style="background-color: rgb(25, 135, 84);"></span> Optimistic (lower bound)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estimate provenance (rendered per currency by the script below) -->
+            <small class="text-muted d-block mt-4 lh-base">
+                <i class="bi bi-info-circle me-1"></i>
+                <span id="fvEstimateNote">&ndash;</span>
+            </small>
+        </div>
+    </div>
+
     <!-- Quick Summary Cards -->
     <div class="row g-3">
         <div class="col-md-4">
@@ -270,10 +420,289 @@
 
 </div>
 
-<!-- Bootstrap 5 Bundle JS -->
-<!--<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>-->
+
+<br>
+<br>
+<br>
 
 <footer th:replace="~{elements.html :: footer}"></footer>
+
+<!-- Chart.js (vendored locally, same pattern as the inflation charts) -->
+<script th:src="@{/js/vendor/chartjs/chart.umd.min.js}" type="text/javascript"></script>
+
+<!-- Per-currency balances + default estimate payload injected by HomeController (pre-serialized JSON) -->
+<script th:inline="none" th:utext="'const accountBalances = ' + ${balancesJson} + ';'">
+    const accountBalances = null;
+</script>
+<script th:inline="none" th:utext="'const inflationEstimate = ' + ${estimateJson} + ';'">
+    const inflationEstimate = null;
+</script>
+
+<!-- Savings future value projection: FV = PV / (1 + r)^n, per-currency estimates -->
+<script type="text/javascript">
+    (function () {
+        const canvas = document.getElementById('savingsFvChart');
+        if (!canvas || typeof Chart === 'undefined') {
+            return; // block not rendered or Chart.js missing - nothing to do
+        }
+
+        const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
+        const INFLATION_BASIS = {
+            UAH: 'Ukrainian CPI (NBU)',
+            EUR: 'euro-area CPI (World Bank)',
+            USD: 'US CPI (StatBureau)'
+        };
+
+        // Per-currency balances injected from the portfolio summary (may be null)
+        const balances = (typeof accountBalances === 'object' && accountBalances !== null)
+            ? accountBalances : {};
+        // Default (UAH) estimate injected inline; other currencies load on demand
+        const estimates = {};
+        if (typeof inflationEstimate !== 'undefined' && inflationEstimate !== null) {
+            estimates.UAH = inflationEstimate;
+        }
+
+        const state = {pv: 0, years: 10, currency: 'UAH'};
+        let rates = null;      // rates of the currently rendered currency
+        let renderToken = 0;   // guards against out-of-order currency switches
+        const pendingFetches = {};
+
+        const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
+        const fmt2 = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtCompact = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1});
+        const fmtPercent = (value) => value.toFixed(2) + '%';
+
+        const els = {
+            amount: document.getElementById('fvAmount'),
+            currency: document.getElementById('fvCurrency'),
+            symbol: document.getElementById('fvCurrencySymbol'),
+            balanceHint: document.getElementById('fvBalanceHint'),
+            years: document.getElementById('fvYears'),
+            yearsLabel: document.getElementById('fvYearsLabel'),
+            loading: document.getElementById('fvLoading'),
+            unavailable: document.getElementById('fvUnavailable'),
+            unavailableText: document.getElementById('fvUnavailableText'),
+            resultsBody: document.getElementById('fvResultsBody'),
+            pessimistic: document.getElementById('fvPessimistic'),
+            expected: document.getElementById('fvExpected'),
+            optimistic: document.getElementById('fvOptimistic'),
+            pessimisticRate: document.getElementById('fvPessimisticRate'),
+            expectedRate: document.getElementById('fvExpectedRate'),
+            optimisticRate: document.getElementById('fvOptimisticRate'),
+            chartPvCaption: document.getElementById('fvChartPvCaption'),
+            note: document.getElementById('fvEstimateNote')
+        };
+
+        // FV = PV / (1 + r)^n - purchasing power of PV in n years, expressed in
+        // today's money. A HIGH rate is therefore the PESSIMISTIC case (upper
+        // bound of the estimate), a LOW rate the OPTIMISTIC one (lower bound).
+        const fvAt = (pv, rate, years) => pv / Math.pow(1 + rate, years);
+
+        const ratesFrom = (estimate) => ({
+            pessimistic: estimate.upperBoundPercent / 100,
+            expected: estimate.sampleMeanPercent / 100,
+            optimistic: estimate.lowerBoundPercent / 100
+        });
+
+        const seriesFor = (rate) => {
+            const data = [];
+            for (let t = 0; t <= state.years; t++) {
+                data.push(Math.round(fvAt(state.pv, rate, t) * 100) / 100);
+            }
+            return data;
+        };
+
+        const chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: state.years + 1}, (_, i) => i),
+                datasets: [
+                    {
+                        label: 'Pessimistic (upper bound)',
+                        data: [],
+                        borderColor: 'rgb(220, 53, 69)',
+                        backgroundColor: 'rgba(220, 53, 69, 0.10)',
+                        borderWidth: 2,
+                        pointRadius: 2,
+                        pointHoverRadius: 5,
+                        fill: false
+                    },
+                    {
+                        label: 'Expected (bootstrap mean)',
+                        data: [],
+                        borderColor: 'rgb(13, 110, 253)',
+                        backgroundColor: 'rgba(13, 110, 253, 0.10)',
+                        borderWidth: 3,
+                        pointRadius: 2,
+                        pointHoverRadius: 5,
+                        fill: false
+                    },
+                    {
+                        label: 'Optimistic (lower bound)',
+                        data: [],
+                        borderColor: 'rgb(25, 135, 84)',
+                        // Shade the corridor between the pessimistic and optimistic curves
+                        backgroundColor: 'rgba(13, 110, 253, 0.06)',
+                        borderWidth: 2,
+                        pointRadius: 2,
+                        pointHoverRadius: 5,
+                        fill: '-2'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                interaction: {mode: 'index', intersect: false},
+                scales: {
+                    x: {
+                        title: {display: true, text: 'Years from now', font: {weight: 'bold'}},
+                        ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 16},
+                        grid: {display: false}
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: "Purchasing power (" + SYMBOLS[state.currency] + ", today's money)",
+                            font: {weight: 'bold'}
+                        },
+                        grace: '5%',
+                        ticks: {
+                            callback: (value) => SYMBOLS[state.currency] + fmtCompact.format(value)
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        backgroundColor: 'rgba(33, 37, 41, 0.95)',
+                        callbacks: {
+                            title: (items) => {
+                                const y = items[0].parsed.x;
+                                return 'After ' + y + (y === 1 ? ' year' : ' years');
+                            },
+                            label: (item) => ' ' + item.dataset.label + ': '
+                                + SYMBOLS[state.currency] + fmt.format(item.parsed.y)
+                        }
+                    }
+                }
+            }
+        });
+
+        function showStates(which) {
+            // which: 'loading' | 'unavailable' | 'results'
+            els.loading.style.display = which === 'loading' ? '' : 'none';
+            els.unavailable.style.display = which === 'unavailable' ? '' : 'none';
+            els.resultsBody.style.display = which === 'results' ? '' : 'none';
+        }
+
+        /** Pre-fill the PV input with the saved balance of the selected currency. */
+        function applyBalance() {
+            const cur = state.currency;
+            const sym = SYMBOLS[cur] || '';
+            els.symbol.textContent = sym;
+            const raw = balances[cur];
+            if (typeof raw === 'number' && isFinite(raw)) {
+                els.amount.value = raw;
+                els.balanceHint.textContent = 'Auto-filled from your saved balance: '
+                    + sym + ' ' + fmt2.format(raw);
+            } else {
+                els.balanceHint.textContent = 'No saved ' + cur
+                    + ' balance found - enter your amount.';
+            }
+        }
+
+        async function ensureEstimate(currency) {
+            if (currency in estimates) return estimates[currency];
+            if (!pendingFetches[currency]) {
+                pendingFetches[currency] = fetch('/api/inflation/estimate?currency=' + currency)
+                    .then((res) => (res.status === 200 ? res.json() : null))
+                    .catch(() => null);
+            }
+            estimates[currency] = await pendingFetches[currency];
+            return estimates[currency];
+        }
+
+        async function setCurrency(currency) {
+            state.currency = currency;
+            const token = ++renderToken;
+            applyBalance();
+
+            if (!(currency in estimates)) {
+                showStates('loading');
+            }
+            const estimate = await ensureEstimate(currency);
+            if (token !== renderToken) return; // user switched again meanwhile
+
+            if (!estimate) {
+                showStates('unavailable');
+                els.unavailableText.textContent = 'No reliable ' + currency
+                    + ' inflation series could be resolved right now (neither stored years '
+                    + 'nor the ' + (INFLATION_BASIS[currency] || 'provider')
+                    + ' API were available). Please try again later.';
+                return;
+            }
+
+            rates = ratesFrom(estimate);
+            showStates('results');
+            update();
+        }
+
+        function update() {
+            if (!rates) return;
+            state.pv = parseFloat(els.amount.value);
+            if (!isFinite(state.pv) || state.pv < 0) state.pv = 0;
+            state.years = parseInt(els.years.value, 10);
+            const sym = SYMBOLS[state.currency] || '';
+
+            els.yearsLabel.textContent = state.years + (state.years === 1 ? ' year' : ' years');
+            els.chartPvCaption.textContent = sym + ' ' + fmt.format(state.pv);
+
+            // End-of-horizon purchasing power per scenario
+            els.pessimistic.textContent = sym + ' ' + fmt.format(fvAt(state.pv, rates.pessimistic, state.years));
+            els.expected.textContent = sym + ' ' + fmt.format(fvAt(state.pv, rates.expected, state.years));
+            els.optimistic.textContent = sym + ' ' + fmt.format(fvAt(state.pv, rates.optimistic, state.years));
+
+            els.pessimisticRate.textContent = 'r = ' + fmtPercent(rates.pessimistic * 100) + ' p.a.';
+            els.expectedRate.textContent = 'r = ' + fmtPercent(rates.expected * 100) + ' p.a.';
+            els.optimisticRate.textContent = 'r = ' + fmtPercent(rates.optimistic * 100) + ' p.a.';
+
+            // Refresh chart series
+            chart.data.labels = Array.from({length: state.years + 1}, (_, i) => i);
+            chart.data.datasets[0].data = seriesFor(rates.pessimistic);
+            chart.data.datasets[1].data = seriesFor(rates.expected);
+            chart.data.datasets[2].data = seriesFor(rates.optimistic);
+            chart.options.scales.y.title.text = "Purchasing power (" + sym + ", today's money)";
+            chart.update();
+
+            // Provenance note for the selected currency
+            const e = estimates[state.currency];
+            if (e) {
+                els.note.innerHTML = 'Estimated average annual '
+                    + (INFLATION_BASIS[state.currency] || 'CPI')
+                    + ' inflation <strong>' + fmtPercent(e.sampleMeanPercent)
+                    + '</strong> per year, ' + Math.round(e.confidenceLevel * 100)
+                    + '% confidence interval [' + fmtPercent(e.lowerBoundPercent)
+                    + '&ndash;' + fmtPercent(e.upperBoundPercent)
+                    + '], computed by <code>BootstrapInflationAnalysis</code> from '
+                    + e.sampleSize + ' annual observations ('
+                    + e.iterations.toLocaleString('en-US') + ' bootstrap resamples). '
+                    + 'Series: ' + e.dataSource + '. '
+                    + 'Since FV = PV/(1+r)<sup>n</sup> discounts by compounding inflation, the '
+                    + 'pessimistic scenario applies the upper bound (high inflation) and the '
+                    + 'optimistic one the lower bound (low inflation).';
+            }
+        }
+
+        els.amount.addEventListener('input', update);
+        els.years.addEventListener('input', update);
+        els.currency.addEventListener('change', (e) => setCurrency(e.target.value));
+
+        setCurrency(els.currency.value);
+    })();
+</script>
+
 
 </body>
 </html>

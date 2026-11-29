@@ -31,7 +31,7 @@ import java.util.Map;
 public class WorldBankAnnualInflationChartController {
 
     /** Chart ranges the user can pick from; anything else is rejected. */
-    static final List<Integer> ALLOWED_RANGES = List.of(2, 5, 10);
+    static final List<Integer> ALLOWED_RANGES = List.of(2, 5, 10, 15, 20);
 
     /** Range used when the page is opened without an explicit choice. */
     static final int DEFAULT_RANGE = 5;
