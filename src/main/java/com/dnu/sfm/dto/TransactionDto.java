@@ -54,7 +54,9 @@ public record TransactionDto(
     }
 
     public String signedAmount() {
-        boolean inflow = type == TransactionType.DEPOSIT || type == TransactionType.CREDIT;
+        boolean inflow = type == TransactionType.DEPOSIT
+                || type == TransactionType.CREDIT
+                || type == TransactionType.INTEREST;
         return (inflow ? "+" : "-") + amount.toPlainString() + " " + currency;
     }
 
@@ -65,6 +67,7 @@ public record TransactionDto(
             case WITHDRAWAL -> "WITHDRAWAL";
             case DEBIT -> "TRANSFER OUT (DEBIT)";
             case CREDIT -> "TRANSFER IN (CREDIT)";
+            case INTEREST -> "INTEREST EARNED";
         };
     }
 }

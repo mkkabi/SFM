@@ -79,7 +79,7 @@
                         <tr th:each="tx : ${transactions}">
                             <td th:text="${tx.formattedTimestamp()}">2026-10-31 14:05</td>
                             <td>
-                <span th:class="${tx.type.name() == 'DEPOSIT' or tx.type.name() == 'CREDIT' ? 'badge bg-success' : 'badge bg-danger'}"
+                <span th:class="${tx.type.name() == 'DEPOSIT' or tx.type.name() == 'CREDIT' or tx.type.name() == 'INTEREST' ? 'badge bg-success' : 'badge bg-danger'}"
                       th:text="${tx.typeLabel()}">DEPOSIT</span>
                             </td>
                             <td th:text="${tx.signedAmount()}">+100.00 USD</td>
