@@ -105,6 +105,21 @@ class CurrencyAnalyticsServiceImplTest {
         return payout;
     }
 
+    /**
+     * Interest credited at close as a dedicated INTEREST row on the deposit
+     * account (52.25 UAH, i.e. 1.27 USD / 1.16 EUR at transaction-date rates).
+     */
+    private Transaction interestTransaction(Account account) {
+        return new Transaction(account, TransactionType.INTEREST,
+                new BigDecimal("52.25"), Currency.UAH,
+                new BigDecimal("1052.25"),
+                new BigDecimal("52.25"),
+                new BigDecimal("1.27"),
+                new BigDecimal("1.16"),
+                new BigDecimal("41.0000"), new BigDecimal("45.0000"),
+                LocalDateTime.of(2026, 1, 15, 11, 0));
+    }
+
     @Test
     @DisplayName("Closed deposit: actual side is the close payout and the payout leg is excluded from the replay")
     void closedDepositComparisonUsesPayoutAsActual() {
@@ -200,6 +215,38 @@ class CurrencyAnalyticsServiceImplTest {
 
         assertThat(dto.recommendationVerdict())
                 .contains("Holding USD was the optimal strategy");
+    }
+
+    @Test
+    @DisplayName("Closed deposit: INTEREST row recorded at close is excluded from the principal replay")
+    void interestRowIsExcludedFromPrincipalReplay() {
+        DepositAccount account = closedUahDeposit();
+        // Repository returns transactions newest-first: payout, interest row
+        // credited at close, then the original principal
+        when(transactionRepository.findByAccountIdOrderByTimestampDescIdDesc(5L))
+                .thenReturn(List.of(
+                        payoutTransaction(account),
+                        interestTransaction(account),
+                        principalTransaction(account)));
+        when(rateProviderService.getEffectiveRatesForDate(any()))
+                .thenReturn(Map.of("USD", new BigDecimal("42.0000"), "EUR", new BigDecimal("46.0000")));
+        when(accountRepository.findById(5L)).thenReturn(Optional.of(account));
+
+        AccountCurrencyComparisonDto dto = service.compareCurrencyOutcomes(5L);
+
+        // Actual side is still the payout (principal + net interest)
+        assertThat(dto.accountClosed()).isTrue();
+        assertThat(dto.actualBalance()).isEqualByComparingTo("1100.00");
+
+        // The interest row must not leak into the principal jars: the USD jar
+        // stays at the pure principal 24.39 USD, not 24.39 + 1.27 (interest)
+        assertThat(outcome(dto, "USD").nominalBalance()).isEqualByComparingTo("24.39");
+        assertThat(outcome(dto, "EUR").nominalBalance()).isEqualByComparingTo("22.22");
+
+        // Account-currency row stays pinned to the actual payout
+        CurrencyOutcomeDto uah = outcome(dto, "UAH");
+        assertThat(uah.nominalBalance()).isEqualByComparingTo("1100.00");
+        assertThat(uah.differenceVersusActualUah()).isEqualByComparingTo("0.00");
     }
 
     @Test

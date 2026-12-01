@@ -2,10 +2,12 @@ package com.dnu.sfm.controller;
 
 
 import com.dnu.sfm.client.NbuExchangeRateClient;
+import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
+import com.dnu.sfm.service.BalanceHistoryService;
 import com.dnu.sfm.service.InflationEstimateService;
 import com.dnu.sfm.service.PortfolioValuationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,6 +38,7 @@ public class HomeController {
     private final NbuExchangeRateClient nbuExchangeRateClient;
     private final PortfolioValuationService portfolioValuationService;
     private final InflationEstimateService inflationEstimateService;
+    private final BalanceHistoryService balanceHistoryService;
     private final ObjectMapper objectMapper;
 
     @GetMapping({"/", "home"})
@@ -99,6 +102,18 @@ public class HomeController {
         }
         InflationEstimateDto estimate = inflationEstimateService.getInflationEstimate(parsed);
         return estimate != null ? ResponseEntity.ok(estimate) : ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Step-function balance history per currency for the home page chart:
+     * only deposits, withdrawals and credited deposit interest shape the
+     * function, because transfers between the user's own accounts do not
+     * change the total held in a currency.
+     */
+    @GetMapping("/api/balance-history")
+    @ResponseBody
+    public ResponseEntity<BalanceHistoryDto> balanceHistory() {
+        return ResponseEntity.ok(balanceHistoryService.getBalanceHistory());
     }
 
     @GetMapping({"/interest-calculator", "interest-calc"})

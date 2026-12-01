@@ -4,6 +4,7 @@ import com.dnu.sfm.dto.AccountCurrencyComparisonDto;
 import com.dnu.sfm.dto.CurrencyOutcomeDto;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountStatus;
+import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.model.Transaction;
 import com.dnu.sfm.model.TransactionType;
@@ -40,6 +41,18 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
         boolean closedDeposit = account.getStatus() == AccountStatus.CLOSED
                 && account instanceof DepositAccount;
 
+        // The close payout is the DEBIT leg that emptied the deposit at close,
+        // tagged with the shared transfer reference. Its amount is the money the
+        // user actually received (principal + net interest). Deposits cannot be
+        // transfer sources, so this leg can only originate from the close flow.
+        List<Transaction> payoutLegs = transactions.stream()
+                .filter(tx -> closedDeposit
+                        && tx.getType() == TransactionType.DEBIT
+                        && tx.getTransferRef() != null)
+                .toList();
+
+        boolean closedWithPayout = !payoutLegs.isEmpty();
+
         // 1. Replay ledger to obtain pure principal in each currency jar
         BigDecimal counterfactualUsd = BigDecimal.ZERO;
         BigDecimal counterfactualEur = BigDecimal.ZERO;
@@ -48,6 +61,12 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
         for (Transaction tx : transactions) {
             // Exclude the close-deposit payout transfer leg so it is not treated as a user withdrawal.
             if (closedDeposit && tx.getType() == TransactionType.DEBIT && tx.getTransferRef() != null) {
+                continue;
+            }
+
+            // Interest credited to the account (recorded at close) is earnings,
+            // not principal - keep the jars principal-only.
+            if (tx.getType() == TransactionType.INTEREST) {
                 continue;
             }
 
@@ -62,16 +81,13 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
             counterfactualUah = counterfactualUah.add(sign.multiply(tx.getAmountUah()));
         }
 
-        // 2. Determine actual principal (excluding interest)
-        // For active accounts, account.getBalance() contains principal only.
-        // For closed deposit accounts, balance was zeroed, so the replayed jar
-        // for the account's own currency represents the true net principal invested.
-        BigDecimal actualPrincipal = closedDeposit
-                ? switch (account.getCurrency()) {
-            case USD -> counterfactualUsd;
-            case EUR -> counterfactualEur;
-            case UAH -> counterfactualUah;
-        }
+        // 2. Determine the actual result of the strategy
+        // For a closed deposit with its payout leg, the balance was zeroed, so
+        // the actual result of the strategy is the payout the user received at
+        // close (principal + net interest). Without a payout leg (anomalous
+        // ledger) or for active accounts the balance is used as before.
+        BigDecimal actualPrincipal = closedWithPayout
+                ? payoutLegs.get(0).getAmount()
                 : account.getBalance();
 
         // 3. Fetch current exchange rates for valuation today
@@ -91,11 +107,20 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
             case UAH -> actualPrincipal.setScale(2, RoundingMode.HALF_EVEN);
         };
 
-        // 4. Build pure FX comparison list (no pinning needed)
+        // 4. Build pure FX comparison list. For a closed deposit the account-
+        // currency row is pinned to the actual payout (it IS the actual result,
+        // so its difference is zero); only foreign-currency rows stay counterfactual.
+        boolean pinUsd = closedWithPayout && account.getCurrency() == Currency.USD;
+        boolean pinEur = closedWithPayout && account.getCurrency() == Currency.EUR;
+        boolean pinUah = closedWithPayout && account.getCurrency() == Currency.UAH;
+
         List<CurrencyOutcomeDto> alternatives = new ArrayList<>();
-        alternatives.add(createOutcome("USD", counterfactualUsd, valUsdInUah, actualValInUah));
-        alternatives.add(createOutcome("EUR", counterfactualEur, valEurInUah, actualValInUah));
-        alternatives.add(createOutcome("UAH", counterfactualUah, valUahInUah, actualValInUah));
+        alternatives.add(createOutcome("USD", pinUsd ? actualPrincipal : counterfactualUsd,
+                pinUsd ? actualValInUah : valUsdInUah, actualValInUah));
+        alternatives.add(createOutcome("EUR", pinEur ? actualPrincipal : counterfactualEur,
+                pinEur ? actualValInUah : valEurInUah, actualValInUah));
+        alternatives.add(createOutcome("UAH", pinUah ? actualPrincipal : counterfactualUah,
+                pinUah ? actualValInUah : valUahInUah, actualValInUah));
 
         // 5. Generate verdict based strictly on foreign exchange appreciation
         String verdict = buildVerdict(account.getCurrency().name(), alternatives);
@@ -104,7 +129,7 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
                 account.getId(),
                 account.getName(),
                 account.getCurrency().name(),
-                closedDeposit,
+                closedWithPayout,
                 actualPrincipal.setScale(2, RoundingMode.HALF_EVEN),
                 actualValInUah,
                 alternatives,

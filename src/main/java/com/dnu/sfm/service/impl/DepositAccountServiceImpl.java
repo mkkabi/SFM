@@ -210,9 +210,20 @@ public class DepositAccountServiceImpl implements DepositAccountService {
                 ? settlement.netInterest() : BigDecimal.ZERO;
         BigDecimal payout = principal.add(netInterest).setScale(2, RoundingMode.HALF_EVEN);
 
-        // Empty and close the deposit: the balance held the principal, the
-        // interest was tracked on top of it, so after the payout the
-        // remaining balance is exactly zero.
+        // Credit the earned interest on the deposit account itself and record it
+        // as a dedicated INTEREST transaction, so the interest shows up as its
+        // own row in the deposit's transaction history instead of being silently
+        // bundled into the payout transfer. The balance is raised to
+        // principal + interest first so the row snapshots the correct balanceAfter.
+        if (netInterest.signum() > 0) {
+            account.setBalance(payout);
+            depositAccountRepository.save(account);
+            transactionService.recordTransaction(account, TransactionType.INTEREST, netInterest);
+        }
+
+        // Empty and close the deposit: the balance held the principal plus the
+        // just-credited interest, so after the payout the remaining balance is
+        // exactly zero.
         account.setBalance(BigDecimal.ZERO);
         account.setStatus(AccountStatus.CLOSED);
         account.setAccruedInterest(BigDecimal.ZERO);

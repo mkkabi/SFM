@@ -58,6 +58,13 @@ public class DepositInterestCalculatorService {
         boolean isFirstDeposit = true;
 
         for (Transaction tx : transactions) {
+            // Interest already credited to the account (e.g. recorded when the
+            // deposit was closed) is earnings, not principal - it must never
+            // start earning interest again (no compounding on the ledger rows).
+            if (tx.getType() == TransactionType.INTEREST) {
+                continue;
+            }
+
             // Principal tranches: direct deposits (DEPOSIT) and incoming
             // transfer legs (CREDIT) - both add money that starts earning
             // interest from the day it lands on the deposit account.

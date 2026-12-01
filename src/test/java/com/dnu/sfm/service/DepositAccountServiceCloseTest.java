@@ -135,8 +135,13 @@ class DepositAccountServiceCloseTest {
         // Target received the payout
         assertThat(target.getBalance()).isEqualByComparingTo("1077.25");
 
-        // Transactions registered in BOTH accounts: debit on deposit, credit on target,
-        // both legs tagged with the same transfer reference
+        // Transactions registered: the earned interest as a dedicated INTEREST
+        // row on the deposit account, then the payout legs in BOTH accounts
+        // (debit on deposit, credit on target) tagged with the same transfer
+        // reference
+        verify(transactionService).recordTransaction(
+                eq(maturedDeposit), eq(TransactionType.INTEREST), eq(new BigDecimal("27.25")));
+
         ArgumentCaptor<String> refCaptor = ArgumentCaptor.forClass(String.class);
         verify(transactionService).recordTransaction(
                 eq(maturedDeposit), eq(TransactionType.DEBIT), eq(new BigDecimal("1027.25")), refCaptor.capture());
@@ -146,6 +151,29 @@ class DepositAccountServiceCloseTest {
         assertThat(refCaptor.getAllValues()).hasSize(2);
         assertThat(refCaptor.getAllValues().get(0)).startsWith("TRF-");
         assertThat(refCaptor.getAllValues().get(1)).isEqualTo(refCaptor.getAllValues().get(0));
+    }
+
+    @Test
+    void closeWithZeroInterestRecordsNoInterestRow() {
+        when(depositAccountRepository.findById(1L)).thenReturn(Optional.of(maturedDeposit));
+        when(accountRepository.findById(2L)).thenReturn(Optional.of(target));
+        // Deposit closed on the day it was funded: no interest has accrued
+        when(depositInterestCalculatorService.calculateSettlement(1L))
+                .thenReturn(settlement(BigDecimal.ZERO));
+        when(depositAccountRepository.save(any(DepositAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        DepositCloseResultDto result = depositAccountService.closeDepositAccountAndTransfer(1L, 2L);
+
+        assertThat(result.payout()).isEqualByComparingTo("1000.00");
+
+        // No INTEREST row for a zero interest payout, only the payout legs
+        verify(transactionService, never()).recordTransaction(
+                any(Account.class), eq(TransactionType.INTEREST), any(BigDecimal.class));
+        verify(transactionService).recordTransaction(
+                eq(maturedDeposit), eq(TransactionType.DEBIT), eq(new BigDecimal("1000.00")), anyString());
+        verify(transactionService).recordTransaction(
+                eq(target), eq(TransactionType.CREDIT), eq(new BigDecimal("1000.00")), anyString());
     }
 
     @Test
