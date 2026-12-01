@@ -108,10 +108,10 @@
 
                     <!-- Grand total in UAH + equivalents in all other currencies -->
                     <div th:if="${portfolioSummary != null and portfolioSummary.totalInUah != null}">
-<!--                        <div class="display-5 fw-bold text-dark lh-1"-->
-<!--                             th:text="${#numbers.formatDecimal(portfolioSummary.totalInUah, 1, 'COMMA', 2, 'POINT')} + ' ₴'">-->
-<!--                            0.00 ₴-->
-<!--                        </div>-->
+                        <!--                        <div class="display-5 fw-bold text-dark lh-1"-->
+                        <!--                             th:text="${#numbers.formatDecimal(portfolioSummary.totalInUah, 1, 'COMMA', 2, 'POINT')} + ' ₴'">-->
+                        <!--                            0.00 ₴-->
+                        <!--                        </div>-->
 
                         <!-- Totals in all other currencies, styled like the "Balances by Currency" rows -->
                         <div class="vstack gap-2 mt-3">
@@ -418,6 +418,39 @@
         </div>
     </div>
 
+    <!-- ==================================================== -->
+    <!--  BALANCE HISTORY: step chart per currency            -->
+    <!-- ==================================================== -->
+    <div class="card border-0 shadow-sm bg-white mt-4" id="balanceHistoryCard">
+        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h6 class="mb-0 fw-bold">
+                <i class="bi bi-graph-up-arrow me-2 text-primary"></i>
+                Balance history &mdash; total <span class="text-dark" id="bhCurrencyLabel">&ndash;</span> holdings over time
+            </h6>
+            <!-- Currency switcher, populated from /api/balance-history by the script below -->
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Currency" id="bhCurrencySwitch"></div>
+        </div>
+        <div class="card-body p-4">
+            <!-- Shown when there is nothing to plot yet -->
+            <div id="bhEmpty" class="text-center text-muted py-5" style="display: none;">
+                <i class="bi bi-inbox fs-1"></i>
+                <p class="mt-3 mb-0">No balance history yet &mdash; deposit into an account to start tracking your holdings.</p>
+            </div>
+
+            <div id="bhChartWrap" style="height: 380px; position: relative; display: none;">
+                <canvas id="balanceHistoryChart"></canvas>
+            </div>
+
+            <p class="small text-muted mt-3 mb-0" id="bhNote">
+                <i class="bi bi-info-circle me-1"></i>
+                The line is a step function of your actual ledger: deposits and credited deposit interest raise
+                the total, withdrawals lower it, each exactly on the date the transaction was recorded.
+                Transfers between your own accounts (including deposit payouts) do not change the total and are
+                not plotted.
+            </p>
+        </div>
+    </div>
+
 </div>
 
 
@@ -700,6 +733,163 @@
         els.currency.addEventListener('change', (e) => setCurrency(e.target.value));
 
         setCurrency(els.currency.value);
+    })();
+</script>
+
+<!-- Balance history: total holdings per currency as a step function of the ledger -->
+<script type="text/javascript">
+    (function () {
+        const canvas = document.getElementById('balanceHistoryChart');
+        const switchEl = document.getElementById('bhCurrencySwitch');
+        if (!canvas || !switchEl || typeof Chart === 'undefined') {
+            return; // block not rendered or Chart.js missing - nothing to do
+        }
+
+        const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
+        const fmt = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtCompact = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1});
+        // yyyy-mm-dd in UTC - the API emits ISO dates and Date.parse reads them as UTC midnight
+        const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-CA', {timeZone: 'UTC'});
+
+        const els = {
+            empty: document.getElementById('bhEmpty'),
+            wrap: document.getElementById('bhChartWrap'),
+            label: document.getElementById('bhCurrencyLabel')
+        };
+
+        let payload = null;   // {currencies: [...], stepsByCurrency: {UAH: [{date, balanceAfter}, ...]}}
+        let chart = null;
+        let activeCurrency = null;
+
+        /**
+         * Turns the ordered "balance after each transaction" steps into an exact
+         * step polyline: at every transaction date two points share the same x -
+         * the balance right before the change and right after it - so the jump
+         * lands precisely ON the transaction date. A flat anchor extends the
+         * line from the last change up to today.
+         */
+        function stepPoints(steps) {
+            const points = [];
+            let previous = 0;
+            for (const step of steps) {
+                const x = Date.parse(step.date);
+                points.push({x: x, y: previous});
+                points.push({x: x, y: step.balanceAfter});
+                previous = step.balanceAfter;
+            }
+            if (points.length > 0) {
+                points.push({x: Date.now(), y: previous});
+            }
+            return points;
+        }
+
+        function render(currency) {
+            activeCurrency = currency;
+            els.label.textContent = currency;
+            const steps = (payload.stepsByCurrency && payload.stepsByCurrency[currency]) || [];
+            chart.data.datasets[0].data = stepPoints(steps);
+            chart.options.scales.y.title.text = 'Total balance (' + currency + ')';
+            chart.update();
+
+            switchEl.querySelectorAll('button').forEach((b) => {
+                const isTarget = b.dataset.currency === currency;
+                b.classList.toggle('active', isTarget);
+                b.setAttribute('aria-pressed', isTarget ? 'true' : 'false');
+            });
+        }
+
+        function buildSwitcher(currencies) {
+            currencies.forEach((currency, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-outline-primary' + (index === 0 ? ' active' : '');
+                button.textContent = (SYMBOLS[currency] ? SYMBOLS[currency] + ' ' : '') + currency;
+                button.dataset.currency = currency;
+                button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+                button.addEventListener('click', () => {
+                    if (currency !== activeCurrency) {
+                        render(currency);
+                    }
+                });
+                switchEl.appendChild(button);
+            });
+        }
+
+        chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                datasets: [{
+                    label: 'Total balance',
+                    data: [],
+                    borderColor: 'rgb(13, 110, 253)',
+                    backgroundColor: 'rgba(13, 110, 253, 0.08)',
+                    borderWidth: 2,
+                    tension: 0,            // straight segments keep the step shape exact
+                    fill: true,
+                    // dots only on the "right after the change" point of every step (odd indexes)
+                    pointRadius: (ctx) => (ctx.dataIndex % 2 === 1 ? 3 : 0),
+                    pointHoverRadius: 6,
+                    stepped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                parsing: false,            // data points are pre-parsed {x, y} pairs
+                interaction: {mode: 'nearest', axis: 'x', intersect: false},
+                scales: {
+                    x: {
+                        type: 'linear',    // epoch millis on x: true time distances, no date adapter needed
+                        ticks: {
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 8,
+                            callback: (value) => fmtDate(value)
+                        },
+                        grid: {display: false},
+                        title: {display: true, text: 'Date', font: {weight: 'bold'}}
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: {display: true, text: 'Total balance', font: {weight: 'bold'}},
+                        ticks: {callback: (value) => (SYMBOLS[activeCurrency] || '') + fmtCompact.format(value)}
+                    }
+                },
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        backgroundColor: 'rgba(33, 37, 41, 0.95)',
+                        callbacks: {
+                            title: (items) => fmtDate(items[0].parsed.x),
+                            label: (item) => {
+                                const sym = SYMBOLS[activeCurrency] || '';
+                                // paired points at one x show the balance before and after the jump
+                                return ' Balance: ' + sym + fmt.format(item.parsed.y);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        fetch('/api/balance-history')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!data || !Array.isArray(data.currencies) || data.currencies.length === 0) {
+                    els.empty.style.display = '';
+                    switchEl.style.display = 'none';
+                    return;
+                }
+                payload = data;
+                buildSwitcher(data.currencies);
+                els.wrap.style.display = '';
+                render(data.currencies[0]);
+            })
+            .catch(() => {
+                els.empty.style.display = '';
+                switchEl.style.display = 'none';
+            });
     })();
 </script>
 
