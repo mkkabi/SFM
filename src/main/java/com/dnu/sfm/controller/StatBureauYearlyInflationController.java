@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.StatBureauYearlyInflation;
 import com.dnu.sfm.service.StatBureauYearlyInflationService;
@@ -25,6 +26,7 @@ import java.util.Locale;
 public class StatBureauYearlyInflationController {
 
     private final StatBureauYearlyInflationService yearlyInflationService;
+    private final UserMessages messages;
 
     /**
      * Checks database for records corresponding to the selected currency and calendar year.
@@ -51,7 +53,7 @@ public class StatBureauYearlyInflationController {
             log.warn("Rejected invalid currency parameter: '{}'", currency);
             model.addAttribute("searched", false);
             model.addAttribute("errorMessage",
-                    "Unknown currency: '" + currency + "'. Please use UAH, EUR or USD.");
+                    messages.get("err.infl.badCurrency", currency));
             return "statbureau-annual";
         }
 
@@ -63,7 +65,7 @@ public class StatBureauYearlyInflationController {
             model.addAttribute("searched", false);
             model.addAttribute("selectedCurrency", parsedCurrency.name());
             model.addAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2019).");
+                    messages.get("err.infl.badYear2019", year));
             return "statbureau-annual";
         }
 
@@ -111,7 +113,7 @@ public class StatBureauYearlyInflationController {
             parsedCurrency = Currency.valueOf(currencyParam.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Unknown currency: '" + currencyParam + "'. Please use UAH, EUR or USD.");
+                    messages.get("err.infl.badCurrency", currencyParam));
             return "redirect:/inflation/statbureau/annual";
         }
 
@@ -120,7 +122,7 @@ public class StatBureauYearlyInflationController {
             targetYear = Year.parse(yearParam).getValue();
         } catch (DateTimeParseException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Invalid year format: '" + yearParam + "'. Please use a four-digit year (e.g. 2019).");
+                    messages.get("err.infl.badYear2019", yearParam));
             return "redirect:/inflation/statbureau/annual?currency=" + parsedCurrency.name();
         }
 
@@ -134,8 +136,7 @@ public class StatBureauYearlyInflationController {
 
             if (entities.isEmpty()) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "StatBureau API returned no annual inflation data for " + parsedCurrency + " "
-                                + targetYear + ". The year might be outside the available data range.");
+                        messages.get("err.infl.sb.zeroRecordsAnnual", parsedCurrency, targetYear));
                 return redirect;
             }
 
@@ -143,13 +144,12 @@ public class StatBureauYearlyInflationController {
             int stored = yearlyInflationService.upsertYearlyRecords(entities);
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully fetched and cached " + stored + " annual inflation record from StatBureau for "
-                            + parsedCurrency + " " + targetYear + ".");
+                    messages.get("msg.infl.sb.fetchedAnnual", stored, parsedCurrency, targetYear));
 
         } catch (Exception ex) {
             log.error("Failed to fetch/save StatBureau annual inflation data for {} {}", currencyParam, yearParam, ex);
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Error fetching data from StatBureau API: " + ex.getMessage());
+                    messages.get("err.infl.sb.fetchFailed", ex.getMessage()));
         }
 
         return redirect;

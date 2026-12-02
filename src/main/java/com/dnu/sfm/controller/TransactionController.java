@@ -2,6 +2,7 @@ package com.dnu.sfm.controller;
 
 import com.dnu.sfm.dto.TransactionDto;
 import com.dnu.sfm.exception.AccountNotFoundException;
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.service.AccountService;
 import com.dnu.sfm.service.TransactionService;
@@ -23,11 +24,13 @@ public class TransactionController {
 
     private final TransactionService transactionService;
     private final AccountService accountService;
+    private final UserMessages messages;
 
     // Spring will automatically inject the services here
-    public TransactionController(TransactionService transactionService, AccountService accountService) {
+    public TransactionController(TransactionService transactionService, AccountService accountService, UserMessages messages) {
         this.transactionService = transactionService;
         this.accountService = accountService;
+        this.messages = messages;
     }
 
     /**
@@ -50,7 +53,7 @@ public class TransactionController {
 
         } catch (AccountNotFoundException ex) {
             // Unknown account id - back to the accounts list with an error message
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", messages.translate(ex.getMessage()));
             return "redirect:/accounts";
         }
     }

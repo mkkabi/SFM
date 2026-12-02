@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
 
-<head th:replace="~{elements.html :: head('Home')}">
+<head th:replace="~{elements.html :: head('title.home')}">
 </head>
 
 <body>
@@ -25,20 +25,20 @@
     <!-- ================================================= -->
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
         <div>
-            <h1 class="fs-3 fw-bold text-dark mb-1">Welcome to Your Financial Overview</h1>
-            <p class="text-muted mb-0">
+            <h1 class="fs-3 fw-bold text-dark mb-1" th:text="#{home.welcome.title}">Welcome to Your Financial Overview</h1>
+            <p class="text-muted mb-0" th:text="#{home.welcome.subtitle}">
                 Track multi-currency cash holdings, monitor term deposits, and analyze your opportunity cost with official NBU rates.
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <a th:href="@{/accounts}" class="btn btn-primary px-4 py-2">
-                <i class="bi bi-wallet2 me-1"></i> View All Accounts
+                <i class="bi bi-wallet2 me-1"></i> <span th:text="#{home.action.viewAccounts}">View All Accounts</span>
             </a>
             <a th:href="@{/cash-accounts/new}" class="btn btn-outline-primary px-3 py-2">
-                <i class="bi bi-plus-circle me-1"></i> New Cash Account
+                <i class="bi bi-plus-circle me-1"></i> <span th:text="#{home.action.newCash}">New Cash Account</span>
             </a>
             <a th:href="@{/deposit-accounts/new}" class="btn btn-outline-secondary px-3 py-2">
-                <i class="bi bi-bank me-1"></i> New Deposit Account
+                <i class="bi bi-bank me-1"></i> <span th:text="#{home.action.newDeposit}">New Deposit Account</span>
             </a>
         </div>
     </div>
@@ -57,16 +57,18 @@
                 <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h6 class="mb-0 fw-bold">
                         <i class="bi bi-graph-up-arrow me-2 text-primary"></i>
-                        Balance history &mdash; total <span class="text-dark" id="bhCurrencyLabel">&ndash;</span> holdings over time
+                        <span th:text="#{home.bh.title.pre}">Balance history &mdash; total</span>
+                        <span class="text-dark" id="bhCurrencyLabel">&ndash;</span>
+                        <span th:text="#{home.bh.title.post}">holdings over time</span>
                     </h6>
                     <!-- Currency switcher, populated from /api/balance-history by the script below -->
-                    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Currency" id="bhCurrencySwitch"></div>
+                    <div class="btn-group btn-group-sm flex-wrap" role="group" th:attr="aria-label=#{home.bh.currencyGroup}" id="bhCurrencySwitch"></div>
                 </div>
                 <div class="card-body p-4">
                     <!-- Shown when there is nothing to plot yet -->
                     <div id="bhEmpty" class="text-center text-muted py-5" style="display: none;">
                         <i class="bi bi-inbox fs-1"></i>
-                        <p class="mt-3 mb-0">No balance history yet &mdash; deposit into an account to start tracking your holdings.</p>
+                        <p class="mt-3 mb-0" th:text="#{home.bh.empty}">No balance history yet &mdash; deposit into an account to start tracking your holdings.</p>
                     </div>
 
                     <div id="bhChartWrap" style="height: 320px; position: relative; display: none;">
@@ -75,10 +77,7 @@
 
                     <p class="small text-muted mt-3 mb-0" id="bhNote">
                         <i class="bi bi-info-circle me-1"></i>
-                        The line is a step function of your actual ledger: deposits and credited deposit interest raise
-                        the total, withdrawals lower it, each exactly on the date the transaction was recorded.
-                        Transfers between your own accounts (including deposit payouts) do not change the total and are
-                        not plotted.
+                        <span th:text="#{home.bh.note}">The line is a step function of your actual ledger: deposits and credited deposit interest raise the total, withdrawals lower it, each exactly on the date the transaction was recorded. Transfers between your own accounts (including deposit payouts) do not change the total and are not plotted.</span>
                     </p>
                 </div>
             </div>
@@ -92,7 +91,7 @@
                 <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h5 class="card-title mb-0 fw-bold">
                         <i class="bi bi-graph-up-arrow me-2 text-primary"></i>
-                        Savings Future Value Projection
+                        <span th:text="#{home.fv.title}">Savings Future Value Projection</span>
                     </h5>
                     <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle fs-6 fw-semibold">
                         FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup>
@@ -103,31 +102,32 @@
                     <div class="row g-3">
                         <!-- Left: user inputs -->
                         <div class="col-lg-4">
-                            <label class="form-label" for="fvAmount">Saved amount today (PV)</label>
+                            <label class="form-label" for="fvAmount" th:text="#{home.fv.amount.label}">Saved amount today (PV)</label>
                             <div class="input-group mb-1">
                                 <span class="input-group-text" id="fvCurrencySymbol">&#8372;</span>
                                 <input type="number" class="form-control" id="fvAmount" value="0" min="0" step="100"
-                                       aria-label="Saved amount" title="Saved amount today (PV)">
+                                       th:attr="aria-label=#{home.fv.amount.label},title=#{home.fv.amount.label}">
                                 <select class="form-select" id="fvCurrency" style="max-width: 6.5rem;"
-                                        aria-label="Savings currency" title="Savings currency">
+                                        th:attr="aria-label=#{home.fv.currency.label},title=#{home.fv.currency.label}">
                                     <option value="UAH" selected>UAH</option>
                                     <option value="USD">USD</option>
                                     <option value="EUR">EUR</option>
                                 </select>
                             </div>
-                            <div class="form-text text-muted mb-3" id="fvBalanceHint" style="font-size: 0.75rem;">
+                            <div class="form-text text-muted mb-3" id="fvBalanceHint" style="font-size: 0.75rem;"
+                                 th:text="#{home.fv.balance.loading}">
                                 Loading your saved balance&hellip;
                             </div>
 
                             <label class="form-label d-flex justify-content-between align-items-center" for="fvYears">
-                                <span>Time horizon (n)</span>
-                                <span class="badge bg-primary" id="fvYearsLabel">10 years</span>
+                                <span th:text="#{home.fv.years.label}">Time horizon (n)</span>
+                                <span class="badge bg-primary" id="fvYearsLabel" th:text="#{home.fv.years.initial}">10 years</span>
                             </label>
                             <input type="range" class="form-range" id="fvYears" min="1" max="30" step="1" value="10"
-                                   aria-label="Number of years" title="Number of years (n)">
+                                   th:attr="aria-label=#{home.fv.years.aria},title=#{home.fv.years.title}">
                             <div class="d-flex justify-content-between text-muted small">
-                                <span>1 year</span>
-                                <span>30 years</span>
+                                <span th:text="#{home.fv.years.one}">1 year</span>
+                                <span th:text="#{home.fv.years.thirty}">30 years</span>
                             </div>
 
                             <!-- Formula box -->
@@ -136,10 +136,10 @@
                                     FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup>
                                 </div>
                                 <ul class="list-unstyled text-muted small mt-2 mb-0">
-                                    <li><strong>FV</strong> &mdash; purchasing power of the savings in n years (in today's money)</li>
-                                    <li><strong>PV</strong> &mdash; saved amount today</li>
-                                    <li><strong>r</strong> &mdash; estimated annual inflation (bootstrap mean)</li>
-                                    <li><strong>n</strong> &mdash; number of years</li>
+                                    <li><strong>FV</strong> &mdash; <span th:text="#{home.fv.legend.fv}">purchasing power of the savings in n years (in today's money)</span></li>
+                                    <li><strong>PV</strong> &mdash; <span th:text="#{home.fv.legend.pv}">saved amount today</span></li>
+                                    <li><strong>r</strong> &mdash; <span th:text="#{home.fv.legend.r}">estimated annual inflation (bootstrap mean)</span></li>
+                                    <li><strong>n</strong> &mdash; <span th:text="#{home.fv.legend.n}">number of years</span></li>
                                 </ul>
                             </div>
                         </div>
@@ -150,13 +150,13 @@
                             <!-- Loading state while a currency's estimate is fetched -->
                             <div id="fvLoading" class="text-center text-muted py-4" style="display: none;">
                                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
-                                Loading inflation estimate&hellip;
+                                <span th:text="#{home.fv.loading}">Loading inflation estimate&hellip;</span>
                             </div>
 
                             <!-- Unavailable state when no series could be resolved for the currency -->
                             <div id="fvUnavailable" class="alert alert-warning shadow-sm mb-0" style="display: none;">
                                 <i class="bi bi-exclamation-circle-fill me-2"></i>
-                                <span id="fvUnavailableText">No inflation estimate available.</span>
+                                <span id="fvUnavailableText" th:text="#{home.fv.unavailableDefault}">No inflation estimate available.</span>
                             </div>
 
                             <div id="fvResultsBody">
@@ -165,11 +165,12 @@
                                         <div class="card h-100 border-0 bg-danger-subtle shadow-sm">
                                             <div class="card-body text-center p-2">
                                                 <div class="small fw-semibold text-uppercase text-danger-emphasis">
-                                                    <i class="bi bi-arrow-down-right-circle me-1"></i>Pessimistic
+                                                    <i class="bi bi-arrow-down-right-circle me-1"></i><span th:text="#{home.fv.scenario.pessimistic}">Pessimistic</span>
                                                 </div>
                                                 <div class="fs-5 fw-bold text-danger-emphasis mt-1" id="fvPessimistic">&ndash;</div>
-                                                <div class="text-secondary small">
-                                                    high inflation &middot; <span id="fvPessimisticRate">&ndash;</span>
+                                                <div class="text-secondary">
+                                                    <span th:text="#{home.fv.scenario.pessimistic.hint}">high inflation &middot;</span>
+                                                    <span id="fvPessimisticRate">&ndash;</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -178,11 +179,12 @@
                                         <div class="card h-100 border-0 bg-primary-subtle shadow-sm">
                                             <div class="card-body text-center p-2">
                                                 <div class="small fw-semibold text-uppercase text-primary-emphasis">
-                                                    <i class="bi bi-bar-chart-line me-1"></i>Expected
+                                                    <i class="bi bi-bar-chart-line me-1"></i><span th:text="#{home.fv.scenario.expected}">Expected</span>
                                                 </div>
                                                 <div class="fs-5 fw-bold text-primary-emphasis mt-1" id="fvExpected">&ndash;</div>
-                                                <div class="text-secondary small">
-                                                    bootstrap mean &middot; <span id="fvExpectedRate">&ndash;</span>
+                                                <div class="text-secondary">
+                                                    <span th:text="#{home.fv.scenario.expected.hint}">bootstrap mean &middot;</span>
+                                                    <span id="fvExpectedRate">&ndash;</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -191,11 +193,12 @@
                                         <div class="card h-100 border-0 bg-success-subtle shadow-sm">
                                             <div class="card-body text-center p-2">
                                                 <div class="small fw-semibold text-uppercase text-success-emphasis">
-                                                    <i class="bi bi-arrow-up-right-circle me-1"></i>Optimistic
+                                                    <i class="bi bi-arrow-up-right-circle me-1"></i><span th:text="#{home.fv.scenario.optimistic}">Optimistic</span>
                                                 </div>
                                                 <div class="fs-5 fw-bold text-success-emphasis mt-1" id="fvOptimistic">&ndash;</div>
-                                                <div class="text-secondary small">
-                                                    low inflation &middot; <span id="fvOptimisticRate">&ndash;</span>
+                                                <div class="text-secondary">
+                                                    <span th:text="#{home.fv.scenario.optimistic.hint}">low inflation &middot;</span>
+                                                    <span id="fvOptimisticRate">&ndash;</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -206,8 +209,9 @@
                                     <div class="card-header bg-white py-2">
                                         <h6 class="mb-0 fw-bold">
                                             <i class="bi bi-graph-up me-2 text-primary"></i>
-                                            Future purchasing power of <span class="text-dark" id="fvChartPvCaption">&ndash;</span>
-                                            over time &mdash; 3 scenarios
+                                            <span th:text="#{home.fv.chart.title.pre}">Future purchasing power of</span>
+                                            <span class="text-dark" id="fvChartPvCaption">&ndash;</span>
+                                            <span th:text="#{home.fv.chart.title.post}">over time &mdash; 3 scenarios</span>
                                         </h6>
                                     </div>
                                     <div class="card-body p-3">
@@ -215,9 +219,9 @@
                                             <canvas id="savingsFvChart"></canvas>
                                         </div>
                                         <div class="d-flex flex-wrap gap-3 mt-2 small text-secondary">
-                                            <span><span class="chart-legend-dot" style="background-color: rgb(220, 53, 69);"></span> Pessimistic (upper bound)</span>
-                                            <span><span class="chart-legend-dot" style="background-color: rgb(13, 110, 253);"></span> Expected (bootstrap mean)</span>
-                                            <span><span class="chart-legend-dot" style="background-color: rgb(25, 135, 84);"></span> Optimistic (lower bound)</span>
+                                            <span><span class="chart-legend-dot" style="background-color: rgb(220, 53, 69);"></span> <span th:text="#{home.fv.legend.upper}">Pessimistic (upper bound)</span></span>
+                                            <span><span class="chart-legend-dot" style="background-color: rgb(13, 110, 253);"></span> <span th:text="#{home.fv.legend.mean}">Expected (bootstrap mean)</span></span>
+                                            <span><span class="chart-legend-dot" style="background-color: rgb(25, 135, 84);"></span> <span th:text="#{home.fv.legend.lower}">Optimistic (lower bound)</span></span>
                                         </div>
                                     </div>
                                 </div>
@@ -249,13 +253,14 @@
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <div>
                             <h6 class="fw-bold mb-0 text-dark">
-                                <i class="bi bi-currency-exchange text-primary me-1"></i> Official NBU Rates
+                                <i class="bi bi-currency-exchange text-primary me-1"></i> <span th:text="#{home.rates.title}">Official NBU Rates</span>
                             </h6>
-                            <small class="text-muted" th:text="'Effective: ' + ${#temporals.format(ratesDate, 'dd.MM.yyyy')}">
+                            <small class="text-muted" th:text="#{home.rates.effective} + ' ' + ${#temporals.format(ratesDate, 'dd.MM.yyyy')}">
                                 Effective: Today
                             </small>
                         </div>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                              th:text="#{home.rates.base}">
                                 Base: UAH
                             </span>
                     </div>
@@ -286,12 +291,13 @@
                     <!-- Fallback if rates couldn't be loaded -->
                     <div th:if="${#lists.isEmpty(exchangeRates)}" class="text-center py-3 text-muted small">
                         <i class="bi bi-exclamation-circle text-warning fs-5 d-block mb-1"></i>
-                        Rates currently unavailable from NBU API.
+                        <span th:text="#{home.rates.unavailable}">Rates currently unavailable from NBU API.</span>
                     </div>
 
                     <!-- Footer notice -->
                     <div class="text-end mt-2">
-                        <small class="text-secondary" style="font-size: 0.75rem;">
+                        <small class="text-secondary" style="font-size: 0.75rem;"
+                               th:text="#{home.rates.source}">
                             Source: bank.gov.ua
                         </small>
                     </div>
@@ -304,15 +310,11 @@
             <div class="card border-0 shadow-sm bg-white mb-3">
                 <div class="card-body p-3">
                     <h6 class="text-uppercase text-muted small fw-semibold mb-2">
-                        <i class="bi bi-wallet2 text-primary me-1"></i> Total Balance (All Accounts)
+                        <i class="bi bi-wallet2 text-primary me-1"></i> <span th:text="#{home.total.title}">Total Balance (All Accounts)</span>
                     </h6>
 
                     <!-- Grand total in UAH + equivalents in all other currencies -->
                     <div th:if="${portfolioSummary != null and portfolioSummary.totalInUah != null}">
-                        <!--                        <div class="display-5 fw-bold text-dark lh-1"-->
-                        <!--                             th:text="${#numbers.formatDecimal(portfolioSummary.totalInUah, 1, 'COMMA', 2, 'POINT')} + ' ₴'">-->
-                        <!--                            0.00 ₴-->
-                        <!--                        </div>-->
 
                         <!-- Totals in all other currencies, styled like the "Balances by Currency" rows -->
                         <div class="vstack gap-2 mt-2">
@@ -326,7 +328,7 @@
                                          th:text="${currencyCode}">USD</div>
                                     <div>
                                         <span class="fw-bold d-block text-dark" th:text="${currencyCode}">USD</span>
-                                        <small class="text-muted">Total</small>
+                                        <small class="text-muted" th:text="#{home.total.totalLabel}">Total</small>
                                     </div>
                                 </div>
                                 <div class="text-end">
@@ -337,12 +339,12 @@
                                     </span>
                                     <small class="text-muted"
                                            th:if="${rateToUah != null}"
-                                           th:text="'Rate: ' + ${#numbers.formatDecimal(rateToUah, 1, 'COMMA', 2, 'POINT')} + ' ₴'">
+                                           th:text="#{home.total.rate} + ' ' + ${#numbers.formatDecimal(rateToUah, 1, 'COMMA', 2, 'POINT')} + ' ₴'">
                                         Rate: 41.50 ₴
                                     </small>
                                     <small class="text-warning-emphasis d-block"
                                            th:if="${rateToUah == null}">
-                                        <i class="bi bi-exclamation-circle me-1"></i>NBU rate unavailable
+                                        <i class="bi bi-exclamation-circle me-1"></i><span th:text="#{home.total.rateUnavailable}">NBU rate unavailable</span>
                                     </small>
                                 </div>
                             </div>
@@ -350,19 +352,20 @@
 
                         <small class="text-muted d-block mt-2">
                             <i class="bi bi-info-circle me-1"></i>
-                            Current amount across <strong th:text="${portfolioSummary.accountCount}">0</strong> account(s)
-                            in all currencies, converted at the NBU rate for
-                            <span th:text="${#temporals.format(portfolioSummary.ratesDate, 'dd.MM.yyyy')}">today</span>.
-                            Deposit interest is not included.
+                            <span th:text="#{home.total.across.pre}">Current amount across</span>
+                            <strong th:text="${portfolioSummary.accountCount}">0</strong>
+                            <span th:text="#{home.total.across.mid}">account(s) in all currencies, converted at the NBU rate for</span>
+                            <span th:text="${#temporals.format(portfolioSummary.ratesDate, 'dd.MM.yyyy')}">today</span><span th:text="#{home.total.across.post}">.</span>
+                            <span th:text="#{home.total.depositNote}">Deposit interest is not included.</span>
                         </small>
                     </div>
 
                     <!-- Fallback: balances loaded, but NBU rates unavailable -->
                     <div th:if="${portfolioSummary != null and portfolioSummary.totalInUah == null}">
                         <div class="fs-4 fw-bold text-warning-emphasis">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i> NBU rate unavailable
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i> <span th:text="#{home.total.rateUnavailable}">NBU rate unavailable</span>
                         </div>
-                        <small class="text-muted d-block mt-2">
+                        <small class="text-muted d-block mt-2" th:text="#{home.total.fallbackNote}">
                             Per-currency balances are listed below; the UAH total will appear
                             once official rates are available from bank.gov.ua.
                         </small>
@@ -371,9 +374,9 @@
                     <!-- Fallback: summary could not be computed at all -->
                     <div th:if="${portfolioSummary == null}">
                         <div class="fs-4 fw-bold text-secondary">
-                            <i class="bi bi-exclamation-circle me-1"></i> Total unavailable
+                            <i class="bi bi-exclamation-circle me-1"></i> <span th:text="#{home.total.unavailable}">Total unavailable</span>
                         </div>
-                        <small class="text-muted d-block mt-2">
+                        <small class="text-muted d-block mt-2" th:text="#{home.total.loadError}">
                             Account balances could not be loaded. Please try again later.
                         </small>
                     </div>
@@ -386,7 +389,7 @@
             <div class="card border-0 shadow-sm bg-white mb-3">
                 <div class="card-body p-3">
                     <h6 class="text-uppercase text-muted small fw-semibold mb-2">
-                        <i class="bi bi-cash-coin text-primary me-1"></i> Balances by Currency
+                        <i class="bi bi-cash-coin text-primary me-1"></i> <span th:text="#{home.byCurrency.title}">Balances by Currency</span>
                     </h6>
                     <div class="vstack gap-2 mt-2" th:if="${portfolioSummary != null}">
                         <div th:each="entry : ${portfolioSummary.balancesByCurrency}"
@@ -397,7 +400,7 @@
                                 <div>
                                     <span class="fw-bold d-block text-dark" th:text="${entry.key.name()}">USD</span>
                                     <small class="text-muted">
-                                        Balance:
+                                        <span th:text="#{home.byCurrency.balance}">Balance:</span>
                                         <span class="text-dark"
                                               th:text="${#numbers.formatDecimal(entry.value, 1, 'COMMA', 2, 'POINT')}">0.00</span>
                                     </small>
@@ -411,14 +414,14 @@
                                 </span>
                                 <small class="text-muted"
                                        th:if="${portfolioSummary.ratesToUah[entry.key] != null and entry.key.name() != 'UAH'}"
-                                       th:text="'Rate: ' + ${#numbers.formatDecimal(portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' ₴'">
+                                       th:text="#{home.total.rate} + ' ' + ${#numbers.formatDecimal(portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' ₴'">
                                     Rate: 41.50 ₴
                                 </small>
                                 <small class="text-muted d-block"
-                                       th:if="${entry.key.name() == 'UAH'}">Base currency</small>
+                                       th:if="${entry.key.name() == 'UAH'}" th:text="#{home.byCurrency.base}">Base currency</small>
                                 <small class="text-warning-emphasis d-block"
                                        th:if="${portfolioSummary.ratesToUah[entry.key] == null}">
-                                    <i class="bi bi-exclamation-circle me-1"></i>NBU rate unavailable
+                                    <i class="bi bi-exclamation-circle me-1"></i><span th:text="#{home.total.rateUnavailable}">NBU rate unavailable</span>
                                 </small>
                             </div>
                         </div>
@@ -486,6 +489,59 @@
     const inflationEstimate = null;
 </script>
 
+<!-- Localized UI strings + small formatting helpers for the scripts below -->
+<script th:inline="javascript">
+    window.I18N = {
+        locale: /*[[${#locale.toLanguageTag()}]]*/ 'en-US',
+        basis: {
+            UAH: /*[[#{home.fv.basis.uah}]]*/ 'Ukrainian CPI (NBU)',
+            EUR: /*[[#{home.fv.basis.eur}]]*/ 'euro-area CPI (World Bank)',
+            USD: /*[[#{home.fv.basis.usd}]]*/ 'US CPI (StatBureau)'
+        },
+        providerFallback: /*[[#{home.fv.basis.fallback}]]*/ 'provider',
+        dsPessimistic: /*[[#{home.fv.legend.upper}]]*/ 'Pessimistic (upper bound)',
+        dsExpected: /*[[#{home.fv.legend.mean}]]*/ 'Expected (bootstrap mean)',
+        dsOptimistic: /*[[#{home.fv.legend.lower}]]*/ 'Optimistic (lower bound)',
+        axisYears: /*[[#{home.fv.axis.years}]]*/ 'Years from now',
+        axisPurchasing: /*[[#{home.fv.axis.purchasing}]]*/ 'Purchasing power ({0}, today\u0027s money)',
+        tooltipAfter: /*[[#{home.fv.tooltip.after}]]*/ 'After {0} {1}',
+        yearsForms: /*[[#{home.fv.years.forms}]]*/ 'year|years',
+        balanceAuto: /*[[#{home.fv.balance.auto}]]*/ 'Auto-filled from your saved balance: {0}',
+        balanceNone: /*[[#{home.fv.balance.none}]]*/ 'No saved {0} balance found - enter your amount.',
+        unavailable: /*[[#{home.fv.unavailable}]]*/ 'No reliable {0} inflation series could be resolved right now (neither stored years nor the {1} API were available). Please try again later.',
+        ratePerAnnum: /*[[#{home.fv.rate}]]*/ 'r = {0} p.a.',
+        noteIntro: /*[[#{home.fv.note.intro}]]*/ 'Estimated average annual {0} inflation <strong>{1}</strong> per year, {2}% confidence interval [{3}&ndash;{4}], computed by <code>BootstrapInflationAnalysis</code> from {5} annual observations ({6} bootstrap resamples). ',
+        noteSeries: /*[[#{home.fv.note.series}]]*/ 'Series: {0}. ',
+        noteExplainer: /*[[#{home.fv.note.explainer}]]*/ 'Since FV = PV/(1+r)<sup>n</sup> discounts by compounding inflation, the pessimistic scenario applies the upper bound (high inflation) and the optimistic one the lower bound (low inflation).',
+        totalBalance: /*[[#{home.bh.dataset.total}]]*/ 'Total balance',
+        totalBalanceCur: /*[[#{home.bh.axis.totalOf}]]*/ 'Total balance ({0})',
+        axisDate: /*[[#{home.bh.axis.date}]]*/ 'Date',
+        tooltipBalance: /*[[#{home.bh.tooltip.balance}]]*/ ' Balance: '
+    };
+
+    /** Plural forms for "year(s)": "singular|plural" (EN) or "one|few|many" (UK). */
+    window.i18nYears = function (n) {
+        const forms = (window.I18N && I18N.yearsForms ? I18N.yearsForms : 'year|years').split('|');
+        if (I18N.locale && I18N.locale.indexOf('uk') === 0) {
+            const abs = Math.abs(n) % 100, d = abs % 10;
+            if (abs > 10 && abs < 20) return forms[2] || forms[forms.length - 1];
+            if (d > 1 && d < 5) return forms[1] || forms[forms.length - 1];
+            if (d === 1) return forms[0];
+            return forms[2] || forms[forms.length - 1];
+        }
+        return (n === 1 ? forms[0] : (forms[1] || forms[0]));
+    };
+
+    /** Substitutes {0}, {1}, ... placeholders in a localized template. */
+    window.i18nFmt = function (template) {
+        let out = String(template);
+        for (let i = 1; i < arguments.length; i++) {
+            out = out.split('{' + (i - 1) + '}').join(String(arguments[i]));
+        }
+        return out;
+    };
+</script>
+
 <!-- Savings future value projection: FV = PV / (1 + r)^n, per-currency estimates -->
 <script type="text/javascript">
     (function () {
@@ -495,11 +551,6 @@
         }
 
         const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
-        const INFLATION_BASIS = {
-            UAH: 'Ukrainian CPI (NBU)',
-            EUR: 'euro-area CPI (World Bank)',
-            USD: 'US CPI (StatBureau)'
-        };
 
         // Per-currency balances injected from the portfolio summary (may be null)
         const balances = (typeof accountBalances === 'object' && accountBalances !== null)
@@ -515,9 +566,9 @@
         let renderToken = 0;   // guards against out-of-order currency switches
         const pendingFetches = {};
 
-        const fmt = new Intl.NumberFormat('en-US', {maximumFractionDigits: 0});
-        const fmt2 = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        const fmtCompact = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1});
+        const fmt = new Intl.NumberFormat(I18N.locale, {maximumFractionDigits: 0});
+        const fmt2 = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtCompact = new Intl.NumberFormat(I18N.locale, {notation: 'compact', maximumFractionDigits: 1});
         const fmtPercent = (value) => value.toFixed(2) + '%';
 
         const els = {
@@ -566,7 +617,7 @@
                 labels: Array.from({length: state.years + 1}, (_, i) => i),
                 datasets: [
                     {
-                        label: 'Pessimistic (upper bound)',
+                        label: I18N.dsPessimistic,
                         data: [],
                         borderColor: 'rgb(220, 53, 69)',
                         backgroundColor: 'rgba(220, 53, 69, 0.10)',
@@ -576,7 +627,7 @@
                         fill: false
                     },
                     {
-                        label: 'Expected (bootstrap mean)',
+                        label: I18N.dsExpected,
                         data: [],
                         borderColor: 'rgb(13, 110, 253)',
                         backgroundColor: 'rgba(13, 110, 253, 0.10)',
@@ -586,7 +637,7 @@
                         fill: false
                     },
                     {
-                        label: 'Optimistic (lower bound)',
+                        label: I18N.dsOptimistic,
                         data: [],
                         borderColor: 'rgb(25, 135, 84)',
                         // Shade the corridor between the pessimistic and optimistic curves
@@ -605,14 +656,14 @@
                 interaction: {mode: 'index', intersect: false},
                 scales: {
                     x: {
-                        title: {display: true, text: 'Years from now', font: {weight: 'bold'}},
+                        title: {display: true, text: I18N.axisYears, font: {weight: 'bold'}},
                         ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 16},
                         grid: {display: false}
                     },
                     y: {
                         title: {
                             display: true,
-                            text: "Purchasing power (" + SYMBOLS[state.currency] + ", today's money)",
+                            text: i18nFmt(I18N.axisPurchasing, SYMBOLS[state.currency]),
                             font: {weight: 'bold'}
                         },
                         grace: '5%',
@@ -628,7 +679,7 @@
                         callbacks: {
                             title: (items) => {
                                 const y = items[0].parsed.x;
-                                return 'After ' + y + (y === 1 ? ' year' : ' years');
+                                return i18nFmt(I18N.tooltipAfter, y, i18nYears(y));
                             },
                             label: (item) => ' ' + item.dataset.label + ': '
                                 + SYMBOLS[state.currency] + fmt.format(item.parsed.y)
@@ -653,11 +704,9 @@
             const raw = balances[cur];
             if (typeof raw === 'number' && isFinite(raw)) {
                 els.amount.value = raw;
-                els.balanceHint.textContent = 'Auto-filled from your saved balance: '
-                    + sym + ' ' + fmt2.format(raw);
+                els.balanceHint.textContent = i18nFmt(I18N.balanceAuto, sym + ' ' + fmt2.format(raw));
             } else {
-                els.balanceHint.textContent = 'No saved ' + cur
-                    + ' balance found - enter your amount.';
+                els.balanceHint.textContent = i18nFmt(I18N.balanceNone, cur);
             }
         }
 
@@ -685,10 +734,8 @@
 
             if (!estimate) {
                 showStates('unavailable');
-                els.unavailableText.textContent = 'No reliable ' + currency
-                    + ' inflation series could be resolved right now (neither stored years '
-                    + 'nor the ' + (INFLATION_BASIS[currency] || 'provider')
-                    + ' API were available). Please try again later.';
+                els.unavailableText.textContent = i18nFmt(I18N.unavailable, currency,
+                    I18N.basis[currency] || I18N.providerFallback);
                 return;
             }
 
@@ -704,7 +751,7 @@
             state.years = parseInt(els.years.value, 10);
             const sym = SYMBOLS[state.currency] || '';
 
-            els.yearsLabel.textContent = state.years + (state.years === 1 ? ' year' : ' years');
+            els.yearsLabel.textContent = state.years + ' ' + i18nYears(state.years);
             els.chartPvCaption.textContent = sym + ' ' + fmt.format(state.pv);
 
             // End-of-horizon purchasing power per scenario
@@ -712,34 +759,31 @@
             els.expected.textContent = sym + ' ' + fmt.format(fvAt(state.pv, rates.expected, state.years));
             els.optimistic.textContent = sym + ' ' + fmt.format(fvAt(state.pv, rates.optimistic, state.years));
 
-            els.pessimisticRate.textContent = 'r = ' + fmtPercent(rates.pessimistic * 100) + ' p.a.';
-            els.expectedRate.textContent = 'r = ' + fmtPercent(rates.expected * 100) + ' p.a.';
-            els.optimisticRate.textContent = 'r = ' + fmtPercent(rates.optimistic * 100) + ' p.a.';
+            els.pessimisticRate.textContent = i18nFmt(I18N.ratePerAnnum, fmtPercent(rates.pessimistic * 100));
+            els.expectedRate.textContent = i18nFmt(I18N.ratePerAnnum, fmtPercent(rates.expected * 100));
+            els.optimisticRate.textContent = i18nFmt(I18N.ratePerAnnum, fmtPercent(rates.optimistic * 100));
 
             // Refresh chart series
             chart.data.labels = Array.from({length: state.years + 1}, (_, i) => i);
             chart.data.datasets[0].data = seriesFor(rates.pessimistic);
             chart.data.datasets[1].data = seriesFor(rates.expected);
             chart.data.datasets[2].data = seriesFor(rates.optimistic);
-            chart.options.scales.y.title.text = "Purchasing power (" + sym + ", today's money)";
+            chart.options.scales.y.title.text = i18nFmt(I18N.axisPurchasing, sym);
             chart.update();
 
             // Provenance note for the selected currency
             const e = estimates[state.currency];
             if (e) {
-                els.note.innerHTML = 'Estimated average annual '
-                    + (INFLATION_BASIS[state.currency] || 'CPI')
-                    + ' inflation <strong>' + fmtPercent(e.sampleMeanPercent)
-                    + '</strong> per year, ' + Math.round(e.confidenceLevel * 100)
-                    + '% confidence interval [' + fmtPercent(e.lowerBoundPercent)
-                    + '&ndash;' + fmtPercent(e.upperBoundPercent)
-                    + '], computed by <code>BootstrapInflationAnalysis</code> from '
-                    + e.sampleSize + ' annual observations ('
-                    + e.iterations.toLocaleString('en-US') + ' bootstrap resamples). '
-                    + 'Series: ' + e.dataSource + '. '
-                    + 'Since FV = PV/(1+r)<sup>n</sup> discounts by compounding inflation, the '
-                    + 'pessimistic scenario applies the upper bound (high inflation) and the '
-                    + 'optimistic one the lower bound (low inflation).';
+                els.note.innerHTML = i18nFmt(I18N.noteIntro,
+                        I18N.basis[state.currency] || I18N.providerFallback,
+                        fmtPercent(e.sampleMeanPercent),
+                        Math.round(e.confidenceLevel * 100),
+                        fmtPercent(e.lowerBoundPercent),
+                        fmtPercent(e.upperBoundPercent),
+                        e.sampleSize,
+                        e.iterations.toLocaleString(I18N.locale))
+                    + i18nFmt(I18N.noteSeries, e.dataSource)
+                    + I18N.noteExplainer;
             }
         }
 
@@ -761,8 +805,8 @@
         }
 
         const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
-        const fmt = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        const fmtCompact = new Intl.NumberFormat('en-US', {notation: 'compact', maximumFractionDigits: 1});
+        const fmt = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtCompact = new Intl.NumberFormat(I18N.locale, {notation: 'compact', maximumFractionDigits: 1});
         // yyyy-mm-dd in UTC - the API emits ISO dates and Date.parse reads them as UTC midnight
         const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-CA', {timeZone: 'UTC'});
 
@@ -803,7 +847,7 @@
             els.label.textContent = currency;
             const steps = (payload.stepsByCurrency && payload.stepsByCurrency[currency]) || [];
             chart.data.datasets[0].data = stepPoints(steps);
-            chart.options.scales.y.title.text = 'Total balance (' + currency + ')';
+            chart.options.scales.y.title.text = i18nFmt(I18N.totalBalanceCur, currency);
             chart.update();
 
             switchEl.querySelectorAll('button').forEach((b) => {
@@ -834,7 +878,7 @@
             type: 'line',
             data: {
                 datasets: [{
-                    label: 'Total balance',
+                    label: I18N.totalBalance,
                     data: [],
                     borderColor: 'rgb(13, 110, 253)',
                     backgroundColor: 'rgba(13, 110, 253, 0.08)',
@@ -863,11 +907,11 @@
                             callback: (value) => fmtDate(value)
                         },
                         grid: {display: false},
-                        title: {display: true, text: 'Date', font: {weight: 'bold'}}
+                        title: {display: true, text: I18N.axisDate, font: {weight: 'bold'}}
                     },
                     y: {
                         beginAtZero: true,
-                        title: {display: true, text: 'Total balance', font: {weight: 'bold'}},
+                        title: {display: true, text: I18N.totalBalance, font: {weight: 'bold'}},
                         ticks: {callback: (value) => (SYMBOLS[activeCurrency] || '') + fmtCompact.format(value)}
                     }
                 },
@@ -880,7 +924,7 @@
                             label: (item) => {
                                 const sym = SYMBOLS[activeCurrency] || '';
                                 // paired points at one x show the balance before and after the jump
-                                return ' Balance: ' + sym + fmt.format(item.parsed.y);
+                                return I18N.tooltipBalance + sym + fmt.format(item.parsed.y);
                             }
                         }
                     }

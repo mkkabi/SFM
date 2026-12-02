@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.NbuYearlyInflation;
 import com.dnu.sfm.service.NbuYearlyInflationService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ import java.util.List;
 public class NbuYearlyInflationController {
 
     private final NbuYearlyInflationService yearlyInflationService;
+    private final UserMessages messages;
 
     /**
      * Checks database for records corresponding to the selected calendar year.
@@ -47,7 +49,7 @@ public class NbuYearlyInflationController {
             log.warn("Rejected invalid year parameter: '{}'", year);
             model.addAttribute("searched", false);
             model.addAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2024).");
+                    messages.get("err.infl.badYear", year));
             return "nbu-yearly-inflation";
         }
 
@@ -90,7 +92,7 @@ public class NbuYearlyInflationController {
 
             if (entities.isEmpty()) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "NBU API returned 0 records for " + targetYear + ". The data might not be published yet.");
+                        messages.get("err.infl.nbu.zeroRecords", targetYear));
                 return "redirect:/inflation/nbu/yearly?year=" + targetYear;
             }
 
@@ -98,15 +100,15 @@ public class NbuYearlyInflationController {
             int stored = yearlyInflationService.upsertYearlyRecords(entities);
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully fetched and cached " + stored + " records from NBU for " + targetYear);
+                    messages.get("msg.infl.nbu.fetched", stored, targetYear));
 
         } catch (DateTimeParseException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2024).");
+                    messages.get("err.infl.badYear", year));
         } catch (Exception ex) {
             log.error("Failed to fetch/save NBU yearly inflation data for {}", year, ex);
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Error fetching data from NBU API: " + ex.getMessage());
+                    messages.get("err.infl.nbu.fetchFailed", ex.getMessage()));
         }
 
         return "redirect:/inflation/nbu/yearly?year=" + year;

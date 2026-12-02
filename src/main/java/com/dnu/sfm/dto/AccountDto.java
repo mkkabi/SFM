@@ -21,23 +21,23 @@ import java.time.LocalDate;
 public record AccountDto(
         Long id,
 
-        @NotBlank(message = "Account name is required")
-        @Size(min = 2, max = 100, message = "Account name must be between 2 and 100 characters")
+        @NotBlank(message = "{v.account.name.required}")
+        @Size(min = 2, max = 100, message = "{v.account.name.size}")
         String name,
 
-        @NotNull(message = "Balance is required")
-        @DecimalMin(value = "0.00", message = "Balance cannot be negative")
-        @Digits(integer = 15, fraction = 2, message = "Invalid monetary amount precision (max 2 decimal places)")
+        @NotNull(message = "{v.balance.required}")
+        @DecimalMin(value = "0.00", message = "{v.balance.negative}")
+        @Digits(integer = 15, fraction = 2, message = "{v.amount.precision}")
         BigDecimal balance,
 
-        @NotNull(message = "Currency is required")
+        @NotNull(message = "{v.currency.required}")
         Currency currency,
 
-        @NotNull(message = "Account status is required")
+        @NotNull(message = "{v.status.required}")
         AccountStatus status,
 
         @NotNull
-        @PastOrPresent(message = "Start date cannot be in the future")
+        @PastOrPresent(message = "{v.date.pastOrPresent}")
         LocalDate startDate
 
 ) {

@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -11,9 +12,16 @@ import java.time.format.DateTimeParseException;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    private final UserMessages messages;
+
+    public GlobalExceptionHandler(UserMessages messages) {
+        this.messages = messages;
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     public String handleIllegalStateException(IllegalStateException ex, RedirectAttributes redirectAttributes) {
-        redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        // Service-layer messages are plain English; localize the known ones at display time.
+        redirectAttributes.addFlashAttribute("errorMessage", messages.translate(ex.getMessage()));
         return "redirect:/accounts";
     }
 
@@ -25,7 +33,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public String handleTypeMismatch(MethodArgumentTypeMismatchException ex, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage",
-                "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'.");
+                messages.get("err.param.typeMismatch", ex.getValue(), ex.getName()));
         return "redirect:/accounts";
     }
 
@@ -36,7 +44,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DateTimeParseException.class)
     public String handleDateParse(DateTimeParseException ex, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage",
-                "Invalid date format. Please use yyyy-MM (e.g. 2025-01).");
+                messages.get("err.date.format"));
         return "redirect:/inflation/nbu/monthly";
     }
 
@@ -49,7 +57,7 @@ public class GlobalExceptionHandler {
     public String handleConcurrentModification(OptimisticLockingFailureException ex,
                                                RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage",
-                "The record was modified by another operation. Please review the current state and try again.");
+                messages.get("err.concurrentModification"));
         return "redirect:/accounts";
     }
 }

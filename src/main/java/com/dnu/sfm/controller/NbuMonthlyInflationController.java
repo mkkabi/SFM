@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.NbuMonthlyInflation;
 import com.dnu.sfm.service.NbuMonthlyInflationService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import java.util.List;
 public class NbuMonthlyInflationController {
 
     private final NbuMonthlyInflationService inflationService;
+    private final UserMessages messages;
 
     /**
      * Checks database for records corresponding to the selected month.
@@ -53,7 +55,7 @@ public class NbuMonthlyInflationController {
             log.warn("Rejected invalid month parameter: '{}'", date);
             model.addAttribute("searched", false);
             model.addAttribute("errorMessage",
-                    "Invalid date format: '" + date + "'. Please use yyyy-MM (e.g. 2025-01).");
+                    messages.get("err.infl.nbuMonthly.badDate", date));
             return "nbu-monthly-inflation";
         }
 
@@ -96,7 +98,7 @@ public class NbuMonthlyInflationController {
 
             if (entities.isEmpty()) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "NBU API returned 0 records for " + date + ". The data might not be published yet.");
+                        messages.get("err.infl.nbu.zeroRecords", date));
                 return "redirect:/inflation/nbu/monthly?date=" + date;
             }
 
@@ -104,15 +106,15 @@ public class NbuMonthlyInflationController {
             int stored = inflationService.upsertMonthlyRecords(entities);
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully fetched and cached " + stored + " records from NBU for " + date);
+                    messages.get("msg.infl.nbu.fetched", stored, date));
 
         } catch (DateTimeParseException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Invalid date format: '" + date + "'. Please use yyyy-MM (e.g. 2025-01).");
+                    messages.get("err.infl.nbuMonthly.badDate", date));
         } catch (Exception ex) {
             log.error("Failed to fetch/save NBU inflation data for {}", date, ex);
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Error fetching data from NBU API: " + ex.getMessage());
+                    messages.get("err.infl.nbu.fetchFailed", ex.getMessage()));
         }
 
         return "redirect:/inflation/nbu/monthly?date=" + date;

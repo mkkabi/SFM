@@ -4,7 +4,7 @@
 <head th:fragment="head(title)">
     <meta http-equiv="content-type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
-    <title th:text="${title}"></title>
+    <title th:text="#{${title}}">SFM</title>
     <!--    <link rel="icon" type="image/png" th:href="@{/images/favicon.ico}">-->
     <!--    <link rel="icon" type="image/x-icon" th:href="@{/images/favicon.ico?v=1}">-->
     <link rel="icon" type="image/x-icon" th:href="@{/images/fav2.ico?v=2}">
@@ -25,13 +25,14 @@
     <div th:fragment="navbar">
 
 
-        <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: rgb(53 113 201)">
+        <nav class="navbar navbar-expand-lg navbar-dark" style="background-color: rgb(53 113 201)"
+             th:attr="aria-label=#{nav.brand.aria}">
 
             <div class="container-fluid">
-                <a class="navbar-brand" th:href="@{/}">
+                <a class="navbar-brand" th:href="@{/}" th:attr="aria-label=#{nav.brand.aria}">
                     <img alt="logo" th:src="@{/images/logo.png}"/>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" th:attr="aria-label=#{nav.toggle}">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
@@ -39,32 +40,34 @@
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
 
                         <li class="nav-item">
-                            <a th:href="@{/}" class="nav-link active" aria-current="page">Home</a>
+                            <a th:href="@{/}" class="nav-link active" aria-current="page" th:text="#{nav.home}">Home</a>
                         </li>
 
 
                         <li class="nav-item dropdown">
-                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                               th:text="#{nav.accounts}">
                                 Accounts
                             </a>
 
                             <ul class="dropdown-menu" >
-                                <li><a th:href="@{/accounts}" class="dropdown-item" >All Accounts</a></li>
-                                <li><a th:href="@{/cash-accounts/new}" class="dropdown-item" >Add Cash Account</a></li>
-                                <li><a th:href="@{/deposit-accounts/new}" class="dropdown-item" >Add Deposit Account</a></li>
+                                <li><a th:href="@{/accounts}" class="dropdown-item" th:text="#{nav.accounts.all}">All Accounts</a></li>
+                                <li><a th:href="@{/cash-accounts/new}" class="dropdown-item" th:text="#{nav.accounts.addCash}">Add Cash Account</a></li>
+                                <li><a th:href="@{/deposit-accounts/new}" class="dropdown-item" th:text="#{nav.accounts.addDeposit}">Add Deposit Account</a></li>
                             </ul>
 
                         </li>
 
 
                         <li class="nav-item dropdown">
-                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                               th:text="#{nav.transfers}">
                                 Transfers
                             </a>
 
                             <ul class="dropdown-menu" >
-                                <li><a th:href="@{/transfers/new}" class="dropdown-item" >Transfer Funds</a></li>
-                                <li><a th:href="@{/transfers/history}" class="dropdown-item" >Transfer History</a></li>
+                                <li><a th:href="@{/transfers/new}" class="dropdown-item" th:text="#{nav.transfers.funds}">Transfer Funds</a></li>
+                                <li><a th:href="@{/transfers/history}" class="dropdown-item" th:text="#{nav.transfers.history}">Transfer History</a></li>
                             </ul>
 
                         </li>
@@ -72,42 +75,73 @@
 
 
                         <li class="nav-item dropdown">
-                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                               th:text="#{nav.inflation}">
                                 Inflation
                             </a>
 
                             <ul class="dropdown-menu" >
-                                <li><a th:href="@{/inflation/nbu/monthly}" class="dropdown-item" >NBU Monthly</a></li>
-                                <li><a th:href="@{/inflation/nbu/yearly}" class="dropdown-item" >NBU Yearly</a></li>
-                                <li><a th:href="@{/inflation/worldbank/annual}" class="dropdown-item" >World Bank Annual</a></li>
-                                <li><a th:href="@{/inflation/statbureau/monthly}" class="dropdown-item" >StatBureau Monthly</a></li>
-                                <li><a th:href="@{/inflation/statbureau/annual}" class="dropdown-item" >StatBureau Annual</a></li>
+                                <li><a th:href="@{/inflation/nbu/monthly}" class="dropdown-item" th:text="#{nav.inflation.nbuMonthly}">NBU Monthly</a></li>
+                                <li><a th:href="@{/inflation/nbu/yearly}" class="dropdown-item" th:text="#{nav.inflation.nbuYearly}">NBU Yearly</a></li>
+                                <li><a th:href="@{/inflation/worldbank/annual}" class="dropdown-item" th:text="#{nav.inflation.worldBankAnnual}">World Bank Annual</a></li>
+                                <li><a th:href="@{/inflation/statbureau/monthly}" class="dropdown-item" th:text="#{nav.inflation.statBureauMonthly}">StatBureau Monthly</a></li>
+                                <li><a th:href="@{/inflation/statbureau/annual}" class="dropdown-item" th:text="#{nav.inflation.statBureauAnnual}">StatBureau Annual</a></li>
                             </ul>
 
                         </li>
 
 
                         <li class="nav-item dropdown">
-                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a th:href="@{#}" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                               th:text="#{nav.inflationCharts}">
                                 Inflation Charts
                             </a>
 
                             <ul class="dropdown-menu" >
-                                <li><a th:href="@{/inflation/nbu/annual-chart}" class="dropdown-item" >NBU Annual Chart</a></li>
-                                <li><a th:href="@{/inflation/worldbank/annual-chart}" class="dropdown-item" >World Bank Annual Chart</a></li>
-                                <li><a th:href="@{/inflation/statbureau/annual-chart}" class="dropdown-item" >StatBureau Annual Chart</a></li>
+                                <li><a th:href="@{/inflation/nbu/annual-chart}" class="dropdown-item" th:text="#{nav.charts.nbu}">NBU Annual Chart</a></li>
+                                <li><a th:href="@{/inflation/worldbank/annual-chart}" class="dropdown-item" th:text="#{nav.charts.worldBank}">World Bank Annual Chart</a></li>
+                                <li><a th:href="@{/inflation/statbureau/annual-chart}" class="dropdown-item" th:text="#{nav.charts.statBureau}">StatBureau Annual Chart</a></li>
                             </ul>
 
                         </li>
 
 
                         <li class="nav-item">
-                            <a th:href="@{/interest-calculator}" class="nav-link active" aria-current="page">Interest calculator</a>
+                            <a th:href="@{/interest-calculator}" class="nav-link active" aria-current="page" th:text="#{nav.interestCalculator}">Interest calculator</a>
                         </li>
 
 
 
                     </ul>
+
+                    <!-- Language switch: right side of the menu -->
+                    <ul class="navbar-nav ms-lg-auto ps-lg-3 mb-2 mb-lg-0">
+                        <li class="nav-item dropdown">
+                            <a th:href="@{#}" class="nav-link dropdown-toggle d-flex align-items-center" role="button"
+                               data-bs-toggle="dropdown" aria-expanded="false"
+                               th:attr="aria-label=#{lang.label},title=#{lang.label}">
+                                <i class="bi bi-globe2 me-1" aria-hidden="true"></i>
+                                <span th:text="${#locale.language == 'uk' ? 'UA' : 'EN'}">EN</span>
+                            </a>
+
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="#"
+                                       th:classappend="${#locale.language == 'en'} ? 'active'"
+                                       onclick="setUiLanguage('en'); return false;"
+                                       th:attr="aria-current=${#locale.language == 'en'} ? 'true' : null">English</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="#"
+                                       th:classappend="${#locale.language == 'uk'} ? 'active'"
+                                       onclick="setUiLanguage('uk'); return false;"
+                                       th:attr="aria-current=${#locale.language == 'uk'} ? 'true' : null">Українська</a>
+                                </li>
+                            </ul>
+
+                        </li>
+                    </ul>
+
                 </div>
             </div>
         </nav>
@@ -115,12 +149,27 @@
         <br>
         <br>
 
+        <script type="text/javascript">
+            // Switch the UI language while staying on the current page:
+            // the ?lang=... parameter is handled by the server-side locale
+            // interceptor and the choice is persisted in a cookie.
+            function setUiLanguage(lang) {
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('lang', lang);
+                    window.location.href = url.toString();
+                } catch (e) {
+                    window.location.href = window.location.pathname + '?lang=' + lang;
+                }
+            }
+        </script>
+
     </div>
 
 
     <footer th:fragment="footer" class="text-center text-white" style="background-color: rgb(53 113 201)">
         <div class="text-center p-3">
-            © 2026 Copyright: SFM
+            <span th:text="'© 2026 ' + #{footer.copyright} + ' SFM'">© 2026 Copyright: SFM</span>
         </div>
     </footer>
 

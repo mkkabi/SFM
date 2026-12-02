@@ -8,6 +8,7 @@ import com.dnu.sfm.exception.CurrencyMismatchException;
 import com.dnu.sfm.exception.InactiveAccountException;
 import com.dnu.sfm.exception.MaturityNotReachedException;
 import com.dnu.sfm.exception.MaturityReachedException;
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountOperation;
 import com.dnu.sfm.model.AccountStatus;
@@ -34,14 +35,17 @@ public class DepositAccountController {
     private final DepositAccountService depositAccountService;
     private final DepositInterestCalculatorService depositInterestCalculatorService;
     private final AccountService accountService;
+    private final UserMessages messages;
 
     // Spring will automatically inject the services here
     public DepositAccountController(DepositAccountService depositAccountService,
                                     DepositInterestCalculatorService depositInterestCalculatorService,
-                                    AccountService accountService) {
+                                    AccountService accountService,
+                                    UserMessages messages) {
         this.depositAccountService = depositAccountService;
         this.depositInterestCalculatorService = depositInterestCalculatorService;
         this.accountService = accountService;
+        this.messages = messages;
     }
 
     @GetMapping("/new")
@@ -65,8 +69,7 @@ public class DepositAccountController {
 
         // Flash attribute is automatically removed from session after the redirect renders
         redirectAttributes.addFlashAttribute("successMessage",
-                "Deposit account \"" + accountDto.name() + "\" was created successfully. "
-                        + "Maturity date: " + accountDto.computedMaturityDate() + ".");
+                messages.get("msg.deposit.created", accountDto.name(), accountDto.computedMaturityDate()));
 
         return "redirect:/accounts";
     }
@@ -113,9 +116,9 @@ public class DepositAccountController {
             switch (operation) {
                 case DEPOSIT -> {
                     depositAccountService.depositToDepositAccount(id, amount);
-                    result = "Deposited " + amount + " " + account.getCurrency() + ".";
+                    result = messages.get("msg.cash.deposited", amount, account.getCurrency());
                 }
-                default -> throw new IllegalArgumentException("Unsupported operation: " + operation);
+                default -> throw new IllegalArgumentException(messages.get("err.operation.unsupported", operation));
             }
 
             redirectAttributes.addFlashAttribute("successMessage", result);
@@ -124,7 +127,7 @@ public class DepositAccountController {
         } catch (AccountNotFoundException | InactiveAccountException | MaturityNotReachedException
                 | MaturityReachedException | IllegalArgumentException ex) {
             // Back to the update form with the error shown next to the account data
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", messages.translate(ex.getMessage()));
             return "redirect:/deposit-accounts/{id}/update";
         }
     }
@@ -143,25 +146,25 @@ public class DepositAccountController {
 
         try {
             if (targetAccountId == null) {
-                throw new IllegalArgumentException("Please select the account that should receive the payout.");
+                throw new IllegalArgumentException(messages.get("err.deposit.selectPayoutTarget"));
             }
 
             DepositCloseResultDto closeResult =
                     depositAccountService.closeDepositAccountAndTransfer(id, targetAccountId);
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Deposit \"" + closeResult.depositAccountName() + "\" was closed. Payout "
-                            + closeResult.payout() + " " + closeResult.currency()
-                            + " (principal " + closeResult.principal()
-                            + " + net interest " + closeResult.netInterest()
-                            + ") transferred to \"" + closeResult.targetAccountName() + "\".");
+                    messages.get("msg.deposit.closed",
+                            closeResult.depositAccountName(),
+                            closeResult.payout(), closeResult.currency(),
+                            closeResult.principal(), closeResult.netInterest(),
+                            closeResult.targetAccountName()));
 
             return "redirect:/accounts";
 
         } catch (AccountNotFoundException | InactiveAccountException | MaturityNotReachedException
                 | CurrencyMismatchException | IllegalArgumentException ex) {
             // Back to the update form with the error shown next to the account data
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", messages.translate(ex.getMessage()));
             return "redirect:/deposit-accounts/{id}/update";
         }
     }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
-<head th:replace="~{elements.html :: head('NBU yearly inflation')}">
+<head th:replace="~{elements.html :: head('title.nbuYearly')}">
 </head>
 
 
@@ -12,12 +12,12 @@
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2 class="h3 fw-bold mb-1">NBU Yearly Inflation</h2>
-            <p class="text-muted small mb-0">Official annual Consumer Price Index statistics from the National Bank of Ukraine</p>
+            <h2 class="h3 fw-bold mb-1" th:text="#{nav.inflation.nbuYearly}">NBU Yearly Inflation</h2>
+            <p class="text-muted small mb-0" th:text="#{infl.nbuYearly.subtitle}">Official annual Consumer Price Index statistics from the National Bank of Ukraine</p>
         </div>
         <div>
             <a th:href="@{/accounts}" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Back to Accounts
+                <i class="bi bi-arrow-left me-1"></i> <span th:text="#{common.backAccounts}">Back to Accounts</span>
             </a>
         </div>
     </div>
@@ -26,12 +26,12 @@
     <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>
         <span th:text="${successMessage}">Operation successful</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
     </div>
     <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
         <i class="bi bi-exclamation-triangle-fill me-2"></i>
         <span th:text="${errorMessage}">Error occurred</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
     </div>
 
     <!-- Year Picker Card -->
@@ -40,7 +40,7 @@
             <form th:action="@{/inflation/nbu/yearly}" method="get" class="row g-3 align-items-end">
                 <div class="col-md-5 col-sm-12">
                     <label for="yearInput" class="form-label fw-semibold text-secondary">
-                        <i class="bi bi-calendar3 me-1"></i> Reporting Year
+                        <i class="bi bi-calendar3 me-1"></i> <span th:text="#{infl.reportingYear}">Reporting Year</span>
                     </label>
                     <input type="number"
                            min="1991"
@@ -48,14 +48,14 @@
                            step="1"
                            id="yearInput"
                            name="year"
-                           placeholder="e.g. 2024"
+                           th:placeholder="#{infl.yearPlaceholder}"
                            class="form-control form-control-lg"
                            th:value="${selectedYear}"
                            required>
                 </div>
                 <div class="col-md-3 col-sm-6">
                     <button type="submit" class="btn btn-primary btn-lg w-100">
-                        <i class="bi bi-search me-1"></i> Check Database
+                        <i class="bi bi-search me-1"></i> <span th:text="#{infl.checkDb}">Check Database</span>
                     </button>
                 </div>
             </form>
@@ -73,16 +73,17 @@
                         <i class="bi bi-cloud-arrow-down fs-1"></i>
                     </span>
                 </div>
-                <h4 class="fw-bold text-dark mb-2">No Stored Data Found</h4>
+                <h4 class="fw-bold text-dark mb-2" th:text="#{infl.noStoredData}">No Stored Data Found</h4>
                 <p class="text-secondary mb-4 mx-auto" style="max-width: 520px;">
-                    Annual inflation data for <strong th:text="${selectedYear}">2024</strong> is not yet stored in your local database.
-                    Retrieve and cache it directly from the National Bank of Ukraine (NBU) StatService.
+                    <span th:text="#{infl.nbuYearly.noStored.pre}">Annual inflation data for</span>
+                    <strong th:text="${selectedYear}">2024</strong>
+                    <span th:text="#{infl.nbuYearly.noStored.post}">is not yet stored in your local database. Retrieve and cache it directly from the National Bank of Ukraine (NBU) StatService.</span>
                 </p>
 
                 <form th:action="@{/inflation/nbu/yearly/fetch}" method="post" class="d-inline-block">
                     <input type="hidden" name="year" th:value="${selectedYear}">
                     <button type="submit" class="btn btn-warning btn-lg px-4 fw-semibold text-dark">
-                        <i class="bi bi-cloud-download me-2"></i> Get Data from NBU
+                        <i class="bi bi-cloud-download me-2"></i> <span th:text="#{infl.nbuMonthly.fetchBtn}">Get Data from NBU</span>
                     </button>
                 </form>
             </div>
@@ -94,18 +95,18 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="d-flex align-items-center gap-2">
                     <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle stat-badge">
-                        <i class="bi bi-database-check me-1"></i> Data Present in Database
+                        <i class="bi bi-database-check me-1"></i> <span th:text="#{infl.dataPresent}">Data Present in Database</span>
                     </span>
                     <span class="text-muted small">
-                        Year: <strong th:text="${selectedYear}">2024</strong>
-                        &bull; <strong th:text="${#lists.size(records)}">0</strong> stored records (national CPI)
+                        <span th:text="#{infl.year}">Year:</span> <strong th:text="${selectedYear}">2024</strong>
+                        &bull; <strong th:text="${#lists.size(records)}">0</strong> <span th:text="#{infl.nbuYearly.storedSuffix}">stored records (national CPI)</span>
                     </span>
                 </div>
                 <!-- Optional Force Refresh -->
                 <form th:action="@{/inflation/nbu/yearly/fetch}" method="post" class="d-inline">
                     <input type="hidden" name="year" th:value="${selectedYear}">
-                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Re-fetch from NBU API to update records">
-                        <i class="bi bi-arrow-repeat me-1"></i> Refresh from API
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" th:attr="title=#{infl.refreshTitle}">
+                        <i class="bi bi-arrow-repeat me-1"></i> <span th:text="#{infl.refreshBtn}">Refresh from API</span>
                     </button>
                 </form>
             </div>
@@ -114,13 +115,13 @@
             <div th:if="${headlineCpi != null}" class="card mb-4 border-0 bg-primary text-white shadow">
                 <div class="card-body p-4 d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="text-white-50 text-uppercase small fw-semibold">Headline Annual Inflation (Year-over-Year)</div>
+                        <div class="text-white-50 text-uppercase small fw-semibold" th:text="#{infl.nbuYearly.headline}">Headline Annual Inflation (Year-over-Year)</div>
                         <div class="headline-cpi-val mt-1">
                             <span th:text="${headlineCpi.ratePercent > 0 ? '+' : ''}">+</span><span th:text="${#numbers.formatDecimal(headlineCpi.ratePercent, 1, 2)}">5.10</span>%
                         </div>
                         <div class="text-white-50 small mt-1">
-                            Basket: <span class="text-white" th:text="${headlineCpi.mcrd081}">Total</span>
-                            &bull; Index Code: <span class="text-white" th:text="${headlineCpi.tzep}">DTPY_</span>
+                            <span th:text="#{infl.basket}">Basket:</span> <span class="text-white" th:text="${headlineCpi.mcrd081}">Total</span>
+                            &bull; <span th:text="#{infl.indexCode}">Index Code:</span> <span class="text-white" th:text="${headlineCpi.tzep}">DTPY_</span>
                         </div>
                     </div>
                     <div class="display-5 text-white-50">
@@ -133,19 +134,19 @@
             <div class="card shadow-sm">
                 <div class="card-header bg-white py-3">
                     <h5 class="card-title mb-0 fw-bold">
-                        <i class="bi bi-table me-2 text-primary"></i>Stored Inflation Records (<span th:text="${records.size()}">0</span>)
+                        <i class="bi bi-table me-2 text-primary"></i><span th:text="#{infl.storedTable.title}">Stored Inflation Records</span> (<span th:text="${records.size()}">0</span>)
                     </h5>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                         <tr>
-                            <th scope="col">ID</th>
-                            <th scope="col">Year</th>
-                            <th scope="col">Commodity Group</th>
-                            <th scope="col">Metric</th>
-                            <th scope="col">Value</th>
-                            <th scope="col">Index Type</th>
+                            <th scope="col" th:text="#{infl.col.id}">ID</th>
+                            <th scope="col" th:text="#{infl.col.year}">Year</th>
+                            <th scope="col" th:text="#{infl.col.commodityGroup}">Commodity Group</th>
+                            <th scope="col" th:text="#{infl.col.metric}">Metric</th>
+                            <th scope="col" th:text="#{infl.col.value}">Value</th>
+                            <th scope="col" th:text="#{infl.col.indexType}">Index Type</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -161,9 +162,9 @@
                             </td>
                             <td>
                                 <span th:if="${item.tzep.equalsIgnoreCase('DTPY_')}"
-                                      class="small">Annual change (YoY), %</span>
+                                      class="small" th:text="#{infl.metric.yoy}">Annual change (YoY), %</span>
                                 <span th:if="${item.tzep.equalsIgnoreCase('PCCP_')}"
-                                      class="small">Dec-to-Dec index level</span>
+                                      class="small" th:text="#{infl.metric.decToDec}">Dec-to-Dec index level</span>
                                 <span th:unless="${item.tzep.equalsIgnoreCase('DTPY_') or item.tzep.equalsIgnoreCase('PCCP_')}"
                                       class="small text-muted" th:text="${item.tzep}">tzep</span>
                             </td>
