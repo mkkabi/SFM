@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.WorldBankInflation;
 import com.dnu.sfm.service.WorldBankInflationService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ import java.util.List;
 public class WorldBankInflationController {
 
     private final WorldBankInflationService worldBankInflationService;
+    private final UserMessages messages;
 
     /**
      * Checks database for records corresponding to the selected calendar year.
@@ -47,7 +49,7 @@ public class WorldBankInflationController {
             log.warn("Rejected invalid year parameter: '{}'", year);
             model.addAttribute("searched", false);
             model.addAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2024).");
+                    messages.get("err.infl.badYear", year));
             return "worldbank-annual";
         }
 
@@ -91,7 +93,7 @@ public class WorldBankInflationController {
 
             if (entities.isEmpty()) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "World Bank API returned 0 records for " + targetYear + ". The data might not be published yet.");
+                        messages.get("err.infl.wb.zeroRecords", targetYear));
                 return "redirect:/inflation/worldbank/annual?year=" + targetYear;
             }
 
@@ -99,15 +101,15 @@ public class WorldBankInflationController {
             int stored = worldBankInflationService.upsertAnnualRecords(entities);
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Successfully fetched and cached " + stored + " records from the World Bank for " + targetYear);
+                    messages.get("msg.infl.wb.fetched", stored, targetYear));
 
         } catch (DateTimeParseException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2024).");
+                    messages.get("err.infl.badYear", year));
         } catch (Exception ex) {
             log.error("Failed to fetch/save World Bank annual inflation data for {}", year, ex);
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Error fetching data from World Bank API: " + ex.getMessage());
+                    messages.get("err.infl.wb.fetchFailed", ex.getMessage()));
         }
 
         return "redirect:/inflation/worldbank/annual?year=" + year;

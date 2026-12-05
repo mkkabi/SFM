@@ -3,6 +3,7 @@ package com.dnu.sfm.controller;
 import com.dnu.sfm.dto.NbuAnnualInflationPointDto;
 import com.dnu.sfm.dto.NbuInflationScatterSeriesDto;
 import com.dnu.sfm.service.NbuInflationChartService;
+import com.dnu.sfm.i18n.UserMessages;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class NbuAnnualInflationChartController {
 
     private final NbuInflationChartService chartService;
     private final ObjectMapper objectMapper;
+    private final UserMessages messages;
 
     @GetMapping("/annual-chart")
     public String annualInflationChart(
@@ -49,7 +51,7 @@ public class NbuAnnualInflationChartController {
             // Bad input must not bubble up as a whitelabel 500
             log.warn("Rejected invalid chart range parameter: {}", years);
             model.addAttribute("errorMessage",
-                    "Invalid range '" + years + "'. Please choose 2, 5 or 10 years.");
+                    messages.get("err.chart.badRange", years));
             return "nbu-annual-inflation-chart";
         }
 

@@ -4,6 +4,7 @@ package com.dnu.sfm.controller;
 import com.dnu.sfm.dto.AccountDto;
 import com.dnu.sfm.exception.AccountNotFoundException;
 import com.dnu.sfm.exception.InactiveAccountException;
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.AccountOperation;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.CashAccount;
@@ -23,10 +24,12 @@ import java.math.BigDecimal;
 public class CashAccountController {
 
     private final CashAccountService cashAccountService;
+    private final UserMessages messages;
 
     // Spring will automatically inject CashAccountService here
-    public CashAccountController(CashAccountService cashAccountService) {
+    public CashAccountController(CashAccountService cashAccountService, UserMessages messages) {
         this.cashAccountService = cashAccountService;
+        this.messages = messages;
     }
 
     @GetMapping("/new")
@@ -51,7 +54,7 @@ public class CashAccountController {
 
         // Flash attribute is automatically removed from session after the redirect renders
         redirectAttributes.addFlashAttribute("successMessage",
-                "Account \"" + accountDto.name() + "\" was created successfully.");
+                messages.get("msg.account.created", accountDto.name()));
 
         return "redirect:/accounts";
     }
@@ -86,25 +89,25 @@ public class CashAccountController {
             // 1. Balance transaction (optional)
             if (operation == AccountOperation.DEPOSIT || operation == AccountOperation.WITHDRAW) {
                 if (amount == null) {
-                    throw new IllegalArgumentException("Please enter an amount for the selected operation.");
+                    throw new IllegalArgumentException(messages.get("err.operation.amountRequired"));
                 }
                 if (operation == AccountOperation.DEPOSIT) {
                     cashAccountService.depositToCashAccount(id, amount);
-                    result.append("Deposited ").append(amount).append(" ").append(account.getCurrency()).append(". ");
+                    result.append(messages.get("msg.cash.deposited", amount, account.getCurrency())).append(" ");
                 } else {
                     cashAccountService.withdrawFromCashAccount(id, amount);
-                    result.append("Withdrew ").append(amount).append(" ").append(account.getCurrency()).append(". ");
+                    result.append(messages.get("msg.cash.withdrew", amount, account.getCurrency())).append(" ");
                 }
             }
 
             // 2. Status change (optional)
             if (status != null && status != account.getStatus()) {
                 cashAccountService.changeAccountStatus(id, status);
-                result.append("Status changed to ").append(status).append(".");
+                result.append(messages.get("msg.cash.statusChanged", messages.get("common.status." + status.name().toLowerCase())));
             }
 
             if (result.isEmpty()) {
-                redirectAttributes.addFlashAttribute("warningMessage", "No changes were made.");
+                redirectAttributes.addFlashAttribute("warningMessage", messages.get("msg.noChanges"));
             } else {
                 redirectAttributes.addFlashAttribute("successMessage", result.toString().trim());
             }
@@ -113,7 +116,7 @@ public class CashAccountController {
 
         } catch (AccountNotFoundException | InactiveAccountException | IllegalArgumentException ex) {
             // Back to the update form with the error shown next to the account data
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage", messages.translate(ex.getMessage()));
             return "redirect:/cash-accounts/{id}/update";
         }
     }

@@ -27,41 +27,41 @@ import java.time.temporal.ChronoUnit;
 public record DepositAccountDto(
         Long id,
 
-        @NotBlank(message = "Account name is mandatory")
-        @Size(min = 2, max = 100, message = "Account name must be between 2 and 100 characters")
+        @NotBlank(message = "{v.account.name.required}")
+        @Size(min = 2, max = 100, message = "{v.account.name.size}")
         String name,
 
-        @NotNull(message = "Balance / initial deposit is required")
-        @DecimalMin(value = "0.00", message = "Balance cannot be negative")
-        @Digits(integer = 15, fraction = 2, message = "Invalid monetary amount precision (max 2 decimal places)")
+        @NotNull(message = "{v.balance.required.deposit}")
+        @DecimalMin(value = "0.00", message = "{v.balance.negative}")
+        @Digits(integer = 15, fraction = 2, message = "{v.amount.precision}")
         BigDecimal balance,
 
-        @NotNull(message = "Currency is required")
+        @NotNull(message = "{v.currency.required}")
         Currency currency,
 
-        @NotNull(message = "Interest rate is required")
-        @DecimalMin(value = "0.0000", message = "Interest rate cannot be negative")
-        @DecimalMax(value = "100.0000", message = "Interest rate cannot exceed 100%")
-        @Digits(integer = 3, fraction = 4, message = "Interest rate format invalid (max 3 integer digits, 4 decimals)")
+        @NotNull(message = "{v.interest.required}")
+        @DecimalMin(value = "0.0000", message = "{v.interest.negative}")
+        @DecimalMax(value = "100.0000", message = "{v.interest.max}")
+        @Digits(integer = 3, fraction = 4, message = "{v.interest.precision}")
         BigDecimal interestRate,
 
-        @NotNull(message = "Tax rate is required")
-        @DecimalMin(value = "0.0000", message = "Tax rate cannot be negative")
-        @DecimalMax(value = "100.0000", message = "Tax rate cannot exceed 100%")
-        @Digits(integer = 3, fraction = 4, message = "Tax rate format invalid (max 3 integer digits, 4 decimals)")
+        @NotNull(message = "{v.tax.required}")
+        @DecimalMin(value = "0.0000", message = "{v.tax.negative}")
+        @DecimalMax(value = "100.0000", message = "{v.tax.max}")
+        @Digits(integer = 3, fraction = 4, message = "{v.tax.precision}")
         BigDecimal taxRate,
 
-        @NotNull(message = "Start date is required")
-        @PastOrPresent(message = "Start date cannot be in the future")
+        @NotNull(message = "{v.date.required}")
+        @PastOrPresent(message = "{v.date.pastOrPresent}")
         LocalDate startDate,
 
         /**
          * Deposit term in months chosen by the user; the maturity date is
          * calculated as {@code startDate + termMonths} months.
          */
-        @NotNull(message = "Term in months is required")
-        @Min(value = 1, message = "Term must be at least 1 month")
-        @Max(value = 600, message = "Term cannot exceed 600 months (50 years)")
+        @NotNull(message = "{v.term.required}")
+        @Min(value = 1, message = "{v.term.min}")
+        @Max(value = 600, message = "{v.term.max}")
         Integer termMonths,
 
         BigDecimal accruedInterest
@@ -103,7 +103,7 @@ public record DepositAccountDto(
      * constructor) so that Spring MVC can report it as a form error and re-render
      * the form with the user's input preserved.
      */
-    @AssertTrue(message = "The term must be at least 1 month so that the maturity date falls after the start date.")
+    @AssertTrue(message = "{v.term.dateRange}")
     public boolean isDateRangeValid() {
         LocalDate maturity = computedMaturityDate();
         return startDate == null || termMonths == null || maturity.isAfter(startDate);

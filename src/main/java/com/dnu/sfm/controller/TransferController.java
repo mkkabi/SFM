@@ -6,6 +6,7 @@ import com.dnu.sfm.exception.AccountNotFoundException;
 import com.dnu.sfm.exception.CurrencyMismatchException;
 import com.dnu.sfm.exception.InactiveAccountException;
 import com.dnu.sfm.exception.MaturityReachedException;
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.CashAccount;
@@ -38,10 +39,12 @@ public class TransferController {
 
     private final TransferService transferService;
     private final AccountService accountService;
+    private final UserMessages messages;
 
-    public TransferController(TransferService transferService, AccountService accountService) {
+    public TransferController(TransferService transferService, AccountService accountService, UserMessages messages) {
         this.transferService = transferService;
         this.accountService = accountService;
+        this.messages = messages;
     }
 
     /**
@@ -92,17 +95,16 @@ public class TransferController {
                     transferService.transfer(transferForm.fromAccountId(), transferForm.toAccountId(), transferForm.amount());
 
             redirectAttributes.addFlashAttribute("successMessage",
-                    "Transferred " + result.amount() + " " + result.currency()
-                            + " from \"" + result.fromAccountName() + "\" to \"" + result.toAccountName()
-                            + "\". Transactions recorded: DEBIT on \"" + result.fromAccountName()
-                            + "\", CREDIT on \"" + result.toAccountName() + "\"."
-                            + " Reference: " + result.transferRef());
+                    messages.get("msg.transfer.done",
+                            result.amount(), result.currency(),
+                            result.fromAccountName(), result.toAccountName(),
+                            result.transferRef()));
 
             return "redirect:/accounts";
 
         } catch (AccountNotFoundException | InactiveAccountException | CurrencyMismatchException
                 | MaturityReachedException | IllegalArgumentException ex) {
-            model.addAttribute("errorMessage", ex.getMessage());
+            model.addAttribute("errorMessage", messages.translate(ex.getMessage()));
             model.addAttribute("fromAccounts", activeCashAccounts());
             model.addAttribute("toAccounts", activeAccounts());
             return "transfer-form";

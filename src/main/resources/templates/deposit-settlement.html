@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
-<head th:replace="~{elements.html :: head('Settlement - ' + ${settlement.accountName})}">
+<head th:replace="~{elements.html :: head('title.settlement')}">
 </head>
 
 <body>
@@ -12,17 +12,20 @@
   <!-- Header -->
   <div class="header-bar">
     <div class="header-title">
-      <h1 th:text="${settlement.accountName} + ' — Projected Settlement'">Deposit Settlement</h1>
-      <p th:text="'Account ID: #' + ${settlement.accountId} + ' | Settlement projected at maturity date'">Overview</p>
+      <h1 th:text="${settlement.accountName} + ' — ' + #{settlement.suffix}">Deposit Settlement</h1>
+      <p th:text="#{settlement.overview(${settlement.accountId})}">Overview</p>
     </div>
     <div class="btn-group">
-      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary">
+      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"
+         th:text="#{settlement.manageTopUp}">
         Manage / Top Up
       </a>
-      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary">
+      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"
+         th:text="#{settlement.ledgerHistory}">
         Ledger History
       </a>
-      <a th:href="@{/accounts}" class="btn btn-primary">
+      <a th:href="@{/accounts}" class="btn btn-primary"
+         th:text="#{nav.accounts.all}">
         All Accounts
       </a>
     </div>
@@ -31,7 +34,7 @@
   <!-- Key Metrics Grid -->
   <div class="metrics-grid">
     <div class="metric-card">
-      <div class="metric-label">Total Principal</div>
+      <div class="metric-label" th:text="#{settlement.totalPrincipal}">Total Principal</div>
       <div class="metric-value"
            th:text="${#numbers.formatDecimal(settlement.totalPrincipal, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
         10,000.00 UAH
@@ -39,13 +42,13 @@
     </div>
 
     <div class="metric-card">
-      <div class="metric-label">Gross Interest
+      <div class="metric-label"><span th:text="#{settlement.grossInterest}">Gross Interest</span>
 
         <!-- Tooltip 1: Deposit Gross Interest Formula -->
         <i class="bi bi-question-circle-fill text-success math-tooltip-trigger"
            role="button"
            data-formula-target="#interest-formula-template"
-           aria-label="Gross interest formula"></i>
+           th:attr="aria-label=#{settlement.tooltip.grossFormula}"></i>
 
 
 
@@ -60,13 +63,13 @@
 
     <!-- Metric Card -->
     <div class="metric-card">
-      <div class="metric-label"><span th:text="'TAX (' + ${settlement.taxRate} + '%)'"/>
+      <div class="metric-label"><span th:text="#{settlement.taxLabel(${settlement.taxRate})}">TAX (5.00%)</span>
 
         <!-- Tooltip 2: Currency Alternative Comparison Formula (example) -->
         <i class="bi bi-question-circle-fill text-primary math-tooltip-trigger"
            role="button"
            data-formula-target="#currency-diff-template"
-           aria-label="Currency comparison formula"></i>
+           th:attr="aria-label=#{settlement.tooltip.currencyFormula}"></i>
 
       </div>
 
@@ -77,7 +80,7 @@
     </div>
 
     <div class="metric-card">
-      <div class="metric-label">Net Interest</div>
+      <div class="metric-label" th:text="#{settlement.netInterest}">Net Interest</div>
       <div class="metric-value text-green"
            th:text="'+' + ${#numbers.formatDecimal(settlement.netInterest, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
         +1,104.00 UAH
@@ -85,7 +88,7 @@
     </div>
 
     <div class="metric-card highlight">
-      <div class="metric-label">Final Payout at Maturity</div>
+      <div class="metric-label" th:text="#{settlement.finalPayout}">Final Payout at Maturity</div>
       <div class="metric-value"
            th:text="${#numbers.formatDecimal(settlement.finalPayout, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
         11,104.00 UAH
@@ -96,24 +99,24 @@
   <!-- Contract Details Panel -->
   <div class="panel">
     <div class="panel-header">
-      <h2>Contract Terms</h2>
-      <span class="badge text-bg-success" th:text="${settlement.interestRate.stripTrailingZeros().toPlainString()} + '% percent annual'">15.00% p.a.</span>
+      <h2 th:text="#{settlement.contractTerms}">Contract Terms</h2>
+      <span class="badge text-bg-success" th:text="#{settlement.percentAnnual(${settlement.interestRate.stripTrailingZeros().toPlainString()})}">15.00% p.a.</span>
     </div>
     <div class="details-grid">
       <div class="detail-item">
-        <div class="label">Opening Date</div>
+        <div class="label" th:text="#{settlement.openingDate}">Opening Date</div>
         <div class="value" th:text="${settlement.startDate}">2026-01-01</div>
       </div>
       <div class="detail-item">
-        <div class="label">Maturity Date</div>
+        <div class="label" th:text="#{settlement.maturityDate}">Maturity Date</div>
         <div class="value" th:text="${settlement.maturityDate}">2027-01-01</div>
       </div>
       <div class="detail-item">
-        <div class="label">Total Term</div>
-        <div class="value" th:text="${settlement.totalTermDays} + ' Days'">365 Days</div>
+        <div class="label" th:text="#{settlement.totalTerm}">Total Term</div>
+        <div class="value" th:text="${settlement.totalTermDays} + ' ' + #{settlement.days}">365 Days</div>
       </div>
       <div class="detail-item">
-        <div class="label">Tax Rate</div>
+        <div class="label" th:text="#{settlement.taxRate}">Tax Rate</div>
         <div class="value" th:text="${settlement.taxRate} + '%'">5.00%</div>
       </div>
     </div>
@@ -122,31 +125,32 @@
   <!-- Tranche / Top-Up Breakdown Table -->
   <div class="panel">
     <div class="panel-header">
-      <h2>Tranche Accrual Breakdown (Mid-Term Top-Ups)</h2>
+      <h2 th:text="#{settlement.trancheBreakdown}">Tranche Accrual Breakdown (Mid-Term Top-Ups)</h2>
     </div>
     <div class="table-responsive">
       <table>
         <thead>
         <tr>
-          <th>Date Deposited</th>
-          <th>Type</th>
-          <th class="text-right">Tranche Amount</th>
-          <th class="text-right">Days Held to Maturity</th>
-          <th class="text-right">Gross Interest</th>
-          <th class="text-right">Net Interest (After Tax)</th>
+          <th th:text="#{settlement.col.deposited}">Date Deposited</th>
+          <th th:text="#{common.col.type}">Type</th>
+          <th class="text-right" th:text="#{settlement.col.trancheAmount}">Tranche Amount</th>
+          <th class="text-right" th:text="#{settlement.col.daysHeld}">Days Held to Maturity</th>
+          <th class="text-right" th:text="#{settlement.grossInterest}">Gross Interest</th>
+          <th class="text-right" th:text="#{settlement.col.netInterest}">Net Interest (After Tax)</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="tranche : ${settlement.tranches}">
           <td th:text="${tranche.depositDate}">2026-01-01</td>
           <td>
-            <span class="badge text-bg-success" th:text="${tranche.isInitial ? 'Initial Deposit' : 'Top-Up'}">Initial Deposit</span>
+            <span class="badge text-bg-success"
+                  th:text="${tranche.isInitial ? #{settlement.badge.initial} : #{settlement.badge.topUp}}">Initial Deposit</span>
           </td>
           <td class="text-right"
               th:text="${#numbers.formatDecimal(tranche.amount, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
             10,000.00 UAH
           </td>
-          <td class="text-right" th:text="${tranche.daysInvested} + ' d'">365 d</td>
+          <td class="text-right" th:text="${tranche.daysInvested} + ' ' + #{settlement.dayShort}">365 d</td>
           <td class="text-right text-green"
               th:text="${#numbers.formatDecimal(tranche.grossEarned, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
             1,200.00 UAH
@@ -157,7 +161,8 @@
           </td>
         </tr>
         <tr th:if="${#lists.isEmpty(settlement.tranches)}">
-          <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+          <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;"
+              th:text="#{settlement.noTranches}">
             No deposit transactions recorded for this account.
           </td>
         </tr>
@@ -222,7 +227,7 @@
     <div class="text-start">
       <div class="py-1">
         <p class="formula">$$Interest = \frac{I_{rate}}{100 \times D} \sum_{k \in {T}}( A_k \times d_k)$$</p>
-        <p>$D$ — days in a year,<br>
+        <p th:utext="#{settlement.formula.legends}">$D$ — days in a year,<br>
           $T$ — all transactions,<br>
           $d_k$ — days until maturity,<br>
           $A_k$ — transaction amount</p>

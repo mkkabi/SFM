@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
-<head th:replace="~{elements.html :: head('Add Cash Account')}">
+<head th:replace="~{elements.html :: head('title.addCash')}">
 </head>
 
 <body>
@@ -14,7 +14,7 @@
       <!-- Navigation / Back link -->
       <div class="mb-3">
         <a th:href="@{/accounts}" class="text-decoration-none text-muted">
-          <i class="bi bi-arrow-left"></i> Back to Accounts
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backAccounts}">Back to Accounts</span>
         </a>
       </div>
 
@@ -24,8 +24,8 @@
             <i class="bi bi-cash-coin fs-3"></i>
           </div>
           <div>
-            <h3 class="mb-1 fw-bold">Create New Cash Account</h3>
-            <p class="text-muted mb-0">Track physical cash or a wallet balance in your chosen currency.</p>
+            <h3 class="mb-1 fw-bold" th:text="#{cash.new.title}">Create New Cash Account</h3>
+            <p class="text-muted mb-0" th:text="#{cash.new.subtitle}">Track physical cash or a wallet balance in your chosen currency.</p>
           </div>
         </div>
 
@@ -35,19 +35,21 @@
           <!-- Global validation error alert (inside form context) -->
           <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger alert-dismissible fade show" role="alert">
             <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Validation error</div>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
           </div>
 
           <div class="row g-3">
             <!-- Account Name -->
             <div class="col-md-6">
-              <label for="accountName" class="form-label">Account Name <span class="text-danger">*</span></label>
+              <label for="accountName" class="form-label">
+                <span th:text="#{common.field.name}">Account Name</span> <span class="text-danger">*</span>
+              </label>
               <input type="text"
                      id="accountName"
                      th:field="*{name}"
                      class="form-control"
                      th:errorclass="is-invalid"
-                     placeholder="e.g. Wallet, Pocket Cash">
+                     th:placeholder="#{cash.new.namePlaceholder}">
               <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">
                 Please provide an account name.
               </div>
@@ -55,7 +57,9 @@
 
             <!-- Currency -->
             <div class="col-md-6">
-              <label for="currency" class="form-label">Currency <span class="text-danger">*</span></label>
+              <label for="currency" class="form-label">
+                <span th:text="#{common.field.currency}">Currency</span> <span class="text-danger">*</span>
+              </label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-globe2"></i></span>
                 <select id="currency"
@@ -64,7 +68,7 @@
                         th:errorclass="is-invalid">
                   <option th:each="c : ${T(com.dnu.sfm.model.Currency).values()}"
                           th:value="${c}"
-                          th:text="${c}">USD</option>
+                          th:text="#{${'currency.' + c}}">USD</option>
                 </select>
               </div>
               <div class="invalid-feedback" th:if="${#fields.hasErrors('currency')}" th:errors="*{currency}">
@@ -74,7 +78,9 @@
 
             <!-- Opening Balance -->
             <div class="col-md-6">
-              <label for="initialBalance" class="form-label">Opening Balance <span class="text-danger">*</span></label>
+              <label for="initialBalance" class="form-label">
+                <span th:text="#{cash.new.openingBalance}">Opening Balance</span> <span class="text-danger">*</span>
+              </label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-cash-stack"></i></span>
                 <input type="number"
@@ -93,7 +99,9 @@
 
             <!-- Account Status -->
             <div class="col-md-6">
-              <label for="status" class="form-label">Status <span class="text-danger">*</span></label>
+              <label for="status" class="form-label">
+                <span th:text="#{common.field.status}">Status</span> <span class="text-danger">*</span>
+              </label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-activity"></i></span>
                 <select id="status"
@@ -102,7 +110,7 @@
                         th:errorclass="is-invalid">
                   <option th:each="s : ${T(com.dnu.sfm.model.AccountStatus).values()}"
                           th:value="${s}"
-                          th:text="${s}">ACTIVE</option>
+                          th:text="#{${'common.status.' + #strings.toLowerCase(s)}}">ACTIVE</option>
                 </select>
               </div>
               <div class="invalid-feedback" th:if="${#fields.hasErrors('status')}" th:errors="*{status}">
@@ -112,7 +120,9 @@
 
             <!-- Start Date -->
             <div class="col-md-6">
-              <label for="startDate" class="form-label">Start Date <span class="text-danger">*</span></label>
+              <label for="startDate" class="form-label">
+                <span th:text="#{common.field.startDate}">Start Date</span> <span class="text-danger">*</span>
+              </label>
               <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
                 <input type="date"
@@ -131,9 +141,9 @@
 
           <!-- Actions -->
           <div class="d-flex justify-content-end gap-2">
-            <a th:href="@{/accounts}" class="btn btn-outline-secondary px-4">Cancel</a>
+            <a th:href="@{/accounts}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
             <button type="submit" class="btn btn-primary px-4 fw-semibold">
-              <i class="bi bi-check2-circle me-1"></i> Save Cash Account
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{cash.new.save}">Save Cash Account</span>
             </button>
           </div>
 

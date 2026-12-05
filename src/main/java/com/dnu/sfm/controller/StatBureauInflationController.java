@@ -1,5 +1,6 @@
 package com.dnu.sfm.controller;
 
+import com.dnu.sfm.i18n.UserMessages;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.StatBureauMonthlyInflation;
 import com.dnu.sfm.service.StatBureauInflationService;
@@ -28,6 +29,7 @@ public class StatBureauInflationController {
     private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM");
 
     private final StatBureauInflationService statBureauInflationService;
+    private final UserMessages messages;
 
     /**
      * Checks database for records of the selected currency and calendar year.
@@ -54,7 +56,7 @@ public class StatBureauInflationController {
             log.warn("Rejected invalid currency parameter: '{}'", currency);
             model.addAttribute("searched", false);
             model.addAttribute("errorMessage",
-                    "Unknown currency: '" + currency + "'. Please use UAH, EUR or USD.");
+                    messages.get("err.infl.badCurrency", currency));
             return "statbureau-monthly";
         }
 
@@ -66,7 +68,7 @@ public class StatBureauInflationController {
             model.addAttribute("searched", false);
             model.addAttribute("selectedCurrency", parsedCurrency.name());
             model.addAttribute("errorMessage",
-                    "Invalid year format: '" + year + "'. Please use a four-digit year (e.g. 2019).");
+                    messages.get("err.infl.badYear2019", year));
             return "statbureau-monthly";
         }
 
@@ -115,7 +117,7 @@ public class StatBureauInflationController {
             parsedCurrency = Currency.valueOf(currencyParam.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Unknown currency: '" + currencyParam + "'. Please use UAH, EUR or USD.");
+                    messages.get("err.infl.badCurrency", currencyParam));
             return "redirect:/inflation/statbureau/monthly";
         }
 
@@ -128,7 +130,7 @@ public class StatBureauInflationController {
 
             if (entities.isEmpty()) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "StatBureau API returned 0 records for " + parsedCurrency + ".");
+                        messages.get("err.infl.sb.zeroRecordsMonthly", parsedCurrency));
                 return redirect;
             }
 
@@ -141,27 +143,23 @@ public class StatBureauInflationController {
                 long yearCount = statBureauInflationService.countByYear(parsedCurrency, targetYear);
                 if (yearCount > 0) {
                     redirectAttributes.addFlashAttribute("successMessage",
-                            "Successfully fetched and cached " + stored + " history records from StatBureau for "
-                                    + parsedCurrency + "; " + yearCount + " of them cover " + targetYear + ".");
+                            messages.get("msg.infl.sb.fetchedMonthlyCovered", stored, parsedCurrency, yearCount, targetYear));
                 } else {
                     String newestMonth = statBureauInflationService.findLatestRecord(parsedCurrency)
                             .map(latest -> latest.getRecordDate().format(MONTH_FORMAT))
                             .orElse("n/a");
                     redirectAttributes.addFlashAttribute("errorMessage",
-                            "Cached " + stored + " StatBureau history records for " + parsedCurrency
-                                    + ", but the stored series has no data for " + targetYear
-                                    + " (newest stored month: " + newestMonth + ").");
+                            messages.get("err.infl.sb.noYearData", stored, parsedCurrency, targetYear, newestMonth));
                 }
             } else {
                 redirectAttributes.addFlashAttribute("successMessage",
-                        "Successfully fetched and cached " + stored + " history records from StatBureau for "
-                                + parsedCurrency + ".");
+                        messages.get("msg.infl.sb.fetchedMonthly", stored, parsedCurrency));
             }
 
         } catch (Exception ex) {
             log.error("Failed to fetch/save StatBureau monthly inflation data for {}", currencyParam, ex);
             redirectAttributes.addFlashAttribute("errorMessage",
-                    "Error fetching data from StatBureau API: " + ex.getMessage());
+                    messages.get("err.infl.sb.fetchFailed", ex.getMessage()));
         }
 
         return redirect;

@@ -15,15 +15,15 @@ import java.math.BigDecimal;
  * accounts: a DEBIT on the source and a CREDIT on the target.
  */
 public record TransferFormDto(
-        @NotNull(message = "Source account is required")
+        @NotNull(message = "{v.transfer.from.required}")
         Long fromAccountId,
 
-        @NotNull(message = "Target account is required")
+        @NotNull(message = "{v.transfer.to.required}")
         Long toAccountId,
 
-        @NotNull(message = "Amount is required")
-        @DecimalMin(value = "0.01", message = "Transfer amount must be at least 0.01")
-        @Digits(integer = 15, fraction = 2, message = "Invalid monetary amount precision (max 2 decimal places)")
+        @NotNull(message = "{v.transfer.amount.required}")
+        @DecimalMin(value = "0.01", message = "{v.transfer.amount.min}")
+        @Digits(integer = 15, fraction = 2, message = "{v.amount.precision}")
         BigDecimal amount
 ) {
 
@@ -37,7 +37,7 @@ public record TransferFormDto(
     /**
      * Cross-field validation: source and target must be different accounts.
      */
-    @AssertTrue(message = "Source and target account must be different.")
+    @AssertTrue(message = "{v.transfer.different}")
     public boolean isAccountsValid() {
         return fromAccountId == null || toAccountId == null || !fromAccountId.equals(toAccountId);
     }

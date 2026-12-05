@@ -2,15 +2,16 @@ package com.dnu.sfm.controller;
 
 
 import com.dnu.sfm.client.NbuExchangeRateClient;
+import com.dnu.sfm.config.DataInitializer;
 import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
-import com.dnu.sfm.service.BalanceHistoryService;
-import com.dnu.sfm.service.InflationEstimateService;
-import com.dnu.sfm.service.PortfolioValuationService;
+import com.dnu.sfm.repository.AccountRepository;
+import com.dnu.sfm.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.dnu.sfm.config.DataInitializer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,12 @@ public class HomeController {
     private final InflationEstimateService inflationEstimateService;
     private final BalanceHistoryService balanceHistoryService;
     private final ObjectMapper objectMapper;
+
+    private final AccountRepository accountRepository;
+    private final CashAccountService cashAccountService;
+    private final DepositAccountService depositAccountService;
+    private final TransactionService transactionService;
+    private final TransferService transferService;
 
     @GetMapping({"/", "home"})
     public String home(Model model) {
@@ -121,5 +128,12 @@ public class HomeController {
         return "gross-interest";
     }
 
+    @GetMapping({"/sample-data"})
+    public String installSampleData(Model model) {
+        DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, transactionService, transferService);
+
+
+        return "home";
+    }
 
 }
