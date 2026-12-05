@@ -67,6 +67,26 @@ public class UserMessages {
         add("^Cash account '(.+)' is (\\w+) - transactions are only allowed on ACTIVE accounts$",
                 "err.cash.inactive");
 
+        // --- precious metal accounts ------------------------------------------
+        add("^Precious metal account with id (\\d+) not found$", "err.account.notFound.metal");
+        add("^No (gold|silver) account exists - create one first$", "err.metal.noAccount");
+        add("^Multiple (gold|silver) accounts exist - choose the account for this movement$",
+                "err.metal.multipleAccounts");
+        add("^The selected account '(.+)' holds (gold|silver), but this operation requires (gold|silver)$",
+                "err.metal.typeMismatch");
+        add("^Precious metal account '(.+)' is (\\w+) - movements are only allowed on ACTIVE accounts$",
+                "err.metal.inactive");
+        add("^Insufficient metal: total weight is ([\\d.,]+) g, cannot withdraw ([\\d.,]+) g$",
+                "err.metal.insufficient");
+        add("^Metal weight must be positive$", "err.metal.weightPositive");
+        add("^Metal weight cannot be negative$", "err.metal.weightNegative");
+        add("^Price per gram must be positive$", "err.metal.pricePositive");
+        add("^A price per gram is required when the account is created with an initial weight$",
+                "err.metal.priceRequiredForInitialWeight");
+        add("^The operation date must not be null$", "err.metal.dateRequired");
+        add("^Weight, price per gram and date are required for a metal movement$",
+                "err.metal.movementFieldsRequired");
+
         // --- deposit accounts ------------------------------------------------
         add("^Deposit account '(.+)' reached its maturity date \\((\\d{4}-\\d{2}-\\d{2})\\) - deposits are no longer allowed\\. Close the deposit and withdraw the payout instead\\.$",
                 "err.deposit.matured");

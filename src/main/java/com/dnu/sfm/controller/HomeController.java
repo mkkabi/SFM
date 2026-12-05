@@ -45,6 +45,7 @@ public class HomeController {
     private final AccountRepository accountRepository;
     private final CashAccountService cashAccountService;
     private final DepositAccountService depositAccountService;
+    private final PreciousMetalAccountService preciousMetalAccountService;
     private final TransactionService transactionService;
     private final TransferService transferService;
 
@@ -130,7 +131,7 @@ public class HomeController {
 
     @GetMapping({"/sample-data"})
     public String installSampleData(Model model) {
-        DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, transactionService, transferService);
+        DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, preciousMetalAccountService, transactionService, transferService);
 
 
         return "home";

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.addMetal')}">
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+      <!-- Navigation / Back link -->
+      <div class="mb-3">
+        <a th:href="@{/accounts}" class="text-decoration-none text-muted">
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backAccounts}">Back to Accounts</span>
+        </a>
+      </div>
+
+      <div class="card card-custom p-4 p-md-5">
+        <div class="d-flex align-items-center mb-4">
+          <div class="bg-warning text-dark rounded-3 p-3 me-3">
+            <i class="bi bi-arrow-down-up fs-3"></i>
+          </div>
+          <div>
+            <h3 class="mb-1 fw-bold" th:text="#{metal.add.title}">Add / Withdraw Metal</h3>
+            <p class="text-muted mb-0" th:text="#{metal.add.subtitle}">Register metal added to or withdrawn from your precious metal accounts.</p>
+          </div>
+        </div>
+
+        <!-- Flash error raised by the service (no account, multiple accounts, inactive, ...) -->
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+
+        <!-- Form bound to the AddMetalForm form-backing object -->
+        <form th:action="@{/precious-metal-accounts/add-metal}" th:object="${form}" method="post" novalidate>
+
+          <!-- Global validation error alert (inside form context) -->
+          <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Validation error</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+          </div>
+
+          <div class="row g-3">
+            <!-- Operation -->
+            <div class="col-md-6">
+              <label for="operation" class="form-label">
+                <span th:text="#{metal.add.operation}">Operation</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-arrow-left-right"></i></span>
+                <select id="operation"
+                        th:field="*{operation}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option th:each="op : ${T(com.dnu.sfm.model.MetalTransactionType).values()}"
+                          th:value="${op}"
+                          th:text="#{${'metal.add.op' + #strings.capitalize(#strings.toLowerCase(op))}}">
+                    Add metal
+                  </option>
+                </select>
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('operation')}" th:errors="*{operation}">
+                Please choose an operation.
+              </div>
+            </div>
+
+            <!-- Metal -->
+            <div class="col-md-6">
+              <label for="metalType" class="form-label">
+                <span th:text="#{metal.add.metalType}">Metal</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-gem"></i></span>
+                <select id="metalType"
+                        th:field="*{metalType}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option th:each="m : ${T(com.dnu.sfm.model.MetalType).values()}"
+                          th:value="${m}"
+                          th:text="#{${'common.type.' + #strings.toLowerCase(m)}}">GOLD</option>
+                </select>
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('metalType')}" th:errors="*{metalType}">
+                Please choose the metal.
+              </div>
+            </div>
+
+            <!-- Account (optional: auto-selected when only one exists) -->
+            <div class="col-md-6">
+              <label for="accountId" class="form-label" th:text="#{metal.add.account}">Account</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-safe"></i></span>
+                <select id="accountId"
+                        th:field="*{accountId}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option value="" th:text="#{metal.add.accountAuto}">Automatic (single account of the metal)</option>
+                  <option th:each="a : ${metalAccounts}"
+                          th:value="${a.id}"
+                          th:text="|${a.name} (${a.metalType})|">
+                    Gold Bars (GOLD)
+                  </option>
+                </select>
+              </div>
+              <div class="form-text" th:text="#{metal.add.accountHelp}">Leave it on automatic if you own only one account of the selected metal.</div>
+            </div>
+
+            <!-- Weight in grams -->
+            <div class="col-md-6">
+              <label for="weightGrams" class="form-label">
+                <span th:text="#{metal.add.weight}">Weight (g)</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-hourglass-split"></i></span>
+                <input type="number"
+                       step="0.001"
+                       min="0.001"
+                       id="weightGrams"
+                       th:field="*{weightGrams}"
+                       class="form-control"
+                       th:errorclass="is-invalid"
+                       placeholder="0.000">
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('weightGrams')}" th:errors="*{weightGrams}">
+                Please specify the weight in grams.
+              </div>
+            </div>
+
+            <!-- Price per gram -->
+            <div class="col-md-6">
+              <label for="pricePerGram" class="form-label">
+                <span th:text="#{metal.add.price}">Price per Gram</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-tags"></i></span>
+                <input type="number"
+                       step="0.0001"
+                       min="0.0001"
+                       id="pricePerGram"
+                       th:field="*{pricePerGram}"
+                       class="form-control"
+                       th:errorclass="is-invalid"
+                       placeholder="0.0000">
+              </div>
+              <div class="form-text" th:text="#{metal.add.priceHelp}">Recorded in the currency of the chosen account.</div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('pricePerGram')}" th:errors="*{pricePerGram}">
+                Please specify the price per gram.
+              </div>
+            </div>
+
+            <!-- Date the metal was added / withdrawn -->
+            <div class="col-md-6">
+              <label for="date" class="form-label">
+                <span th:text="#{metal.add.date}">Date</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                <input type="date"
+                       id="date"
+                       th:field="*{date}"
+                       class="form-control"
+                       th:errorclass="is-invalid">
+              </div>
+              <div class="form-text" th:text="#{metal.add.dateHelp}">The date the metal was physically added or withdrawn (backdating allowed).</div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('date')}" th:errors="*{date}">
+                Please specify the operation date.
+              </div>
+            </div>
+          </div>
+
+          <!-- Hint about automatic account selection -->
+          <div class="alert alert-light border mt-3 mb-0" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            <span th:text="#{metal.add.autoHelp}">If you own only one account of the selected metal, it is chosen automatically and every movement is registered in the metal history.</span>
+          </div>
+
+          <hr class="my-4">
+
+          <!-- Actions -->
+          <div class="d-flex justify-content-end gap-2">
+            <a th:href="@{/accounts}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{metal.add.submit}">Register Movement</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+
+</body>
+</html>

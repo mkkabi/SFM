@@ -11,6 +11,7 @@ import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.CashAccount;
 import com.dnu.sfm.model.DepositAccount;
+import com.dnu.sfm.model.PreciousMetalAccount;
 import com.dnu.sfm.service.AccountService;
 import com.dnu.sfm.service.TransferService;
 import jakarta.validation.Valid;
@@ -121,6 +122,8 @@ public class TransferController {
         LocalDate today = LocalDate.now();
         return accountService.getAllAccounts().stream()
                 .filter(a -> a.getStatus() == AccountStatus.ACTIVE)
+                // Metal accounts hold grams, not money - they are not transfer targets
+                .filter(a -> !(a instanceof PreciousMetalAccount))
                 // Matured deposit accounts no longer accept incoming funds:
                 // don't offer them as transfer targets
                 .filter(a -> !(a instanceof DepositAccount deposit

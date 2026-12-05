@@ -3,14 +3,19 @@ package com.dnu.sfm.config;
 
 import com.dnu.sfm.dto.AccountDto;
 import com.dnu.sfm.dto.DepositAccountDto;
+import com.dnu.sfm.dto.PreciousMetalAccountDto;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.CashAccount;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.DepositAccount;
+import com.dnu.sfm.model.GoldAccount;
+import com.dnu.sfm.model.MetalType;
+import com.dnu.sfm.model.SilverAccount;
 import com.dnu.sfm.model.TransactionType;
 import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.service.CashAccountService;
 import com.dnu.sfm.service.DepositAccountService;
+import com.dnu.sfm.service.PreciousMetalAccountService;
 import com.dnu.sfm.service.TransactionService;
 import com.dnu.sfm.service.TransferService;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +37,7 @@ public class DataInitializer implements CommandLineRunner {
     private final AccountRepository accountRepository;
     private final CashAccountService cashAccountService;
     private final DepositAccountService depositAccountService;
+    private final PreciousMetalAccountService preciousMetalAccountService;
     private final TransactionService transactionService;
     private final TransferService transferService;
 
@@ -103,7 +109,41 @@ public class DataInitializer implements CommandLineRunner {
         // 5. Transfer funds between active accounts today
         transferService.transfer(uahSalary.getId(), uahDeposit.getId(), new BigDecimal("2000.00"));
 
-        log.info("Initialized test accounts: Salary ID={}, Deposit ID={}, Matured Deposit ID={}",
-                uahSalary.getId(), uahDeposit.getId(), maturedUsdDeposit.getId());
+        // 6. Precious metal accounts: gold + silver with historical movements.
+        //    Accounts start empty; every movement below registers a metal
+        //    transaction (weight, price per gram, date, metal type).
+        GoldAccount goldVault = (GoldAccount) preciousMetalAccountService.createAccount(new PreciousMetalAccountDto(
+                null,
+                "Gold Bullion Vault",
+                MetalType.GOLD,
+                Currency.USD,
+                AccountStatus.ACTIVE,
+                now.minusMonths(3),
+                BigDecimal.ZERO,
+                null
+        ));
+        preciousMetalAccountService.addMetal(goldVault.getId(), MetalType.GOLD,
+                new BigDecimal("50.000"), new BigDecimal("65.0000"), now.minusMonths(3));
+        preciousMetalAccountService.addMetal(goldVault.getId(), MetalType.GOLD,
+                new BigDecimal("25.000"), new BigDecimal("70.0000"), now.minusMonths(1));
+        preciousMetalAccountService.withdrawMetal(goldVault.getId(), MetalType.GOLD,
+                new BigDecimal("10.000"), new BigDecimal("75.0000"), now.minusDays(10));
+
+        SilverAccount silverCollection = (SilverAccount) preciousMetalAccountService.createAccount(new PreciousMetalAccountDto(
+                null,
+                "Silver Collection",
+                MetalType.SILVER,
+                Currency.USD,
+                AccountStatus.ACTIVE,
+                now.minusMonths(2),
+                BigDecimal.ZERO,
+                null
+        ));
+        preciousMetalAccountService.addMetal(silverCollection.getId(), MetalType.SILVER,
+                new BigDecimal("500.000"), new BigDecimal("0.7500"), now.minusMonths(2));
+
+        log.info("Initialized test accounts: Salary ID={}, Deposit ID={}, Matured Deposit ID={}, Gold ID={}, Silver ID={}",
+                uahSalary.getId(), uahDeposit.getId(), maturedUsdDeposit.getId(),
+                goldVault.getId(), silverCollection.getId());
     }
 }
