@@ -143,8 +143,8 @@
         <tr th:each="tranche : ${settlement.tranches}">
           <td th:text="${tranche.depositDate}">2026-01-01</td>
           <td>
-            <span class="badge text-bg-success"
-                  th:text="${tranche.isInitial ? #{settlement.badge.initial} : #{settlement.badge.topUp}}">Initial Deposit</span>
+<!--            <span class="badge text-bg-success" th:text="${tranche.isInitial ? #{settlement.badge.initial} : #{settlement.badge.topUp}}">Initial Deposit</span>-->
+            <span class="badge text-bg-success" th:text="${#messages.msg(tranche.isInitial ? 'settlement.badge.initial' : 'settlement.badge.topUp')}">Initial Deposit</span>
           </td>
           <td class="text-right"
               th:text="${#numbers.formatDecimal(tranche.amount, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">

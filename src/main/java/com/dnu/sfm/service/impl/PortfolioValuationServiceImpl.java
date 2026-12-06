@@ -55,12 +55,18 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
         // Principal per currency, initialized with every currency of the Currency
         // enum so the view can render a complete breakdown. Deposit interest is
         // deliberately excluded: it is stored in DepositAccount.accruedInterest
-        // and never part of Account.balance.
+        // and never part of Account.balance. Precious metal accounts are excluded
+        // as well: their recorded balance reflects the purchase-time prices, so
+        // counting them here would double count the metals once they are valued
+        // at the current NBU accounting prices below.
         Map<Currency, BigDecimal> balancesByCurrency = new EnumMap<>(Currency.class);
         for (Currency currency : Currency.values()) {
             balancesByCurrency.put(currency, BigDecimal.ZERO);
         }
         for (Account account : accounts) {
+            if (account instanceof PreciousMetalAccount) {
+                continue;
+            }
             if (account.getCurrency() == null || account.getBalance() == null) {
                 continue;
             }
@@ -69,8 +75,9 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
 
         Map<Currency, BigDecimal> ratesToUah = new EnumMap<>(Currency.class);
         ratesToUah.put(Currency.UAH, BigDecimal.ONE);
-        BigDecimal totalInUah = null;
 
+        // Money part of the portfolio in UAH (null when a fiat rate is missing).
+        BigDecimal fiatInUah = null;
         try {
             LocalDate today = LocalDate.now();
             Map<String, BigDecimal> effectiveRates = exchangeRateProviderService.getEffectiveRatesForDate(today);
@@ -96,7 +103,7 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
             }
 
             if (allCurrenciesValued) {
-                totalInUah = sum.setScale(UAH_SCALE, RoundingMode.HALF_UP);
+                fiatInUah = sum.setScale(UAH_SCALE, RoundingMode.HALF_UP);
             } else {
                 log.warn("NBU rates are missing for at least one portfolio currency - total in UAH not available");
             }
@@ -104,13 +111,54 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
             log.warn("Could not value portfolio at current NBU rates: {}", ex.getMessage());
         }
 
+        // Metal part of the portfolio: weight held per metal type valued at the
+        // current NBU accounting price per gram (null when a held metal - one
+        // with a positive weight - has no stored price).
+        BigDecimal metalValueInUah = currentMetalValueInUah();
+
+        // Grand total only when BOTH parts can be valued at the current official
+        // NBU rates; otherwise the total stays hidden (same all-or-nothing rule
+        // the money-only valuation followed before).
+        BigDecimal totalInUah = fiatInUah != null && metalValueInUah != null
+                ? fiatInUah.add(metalValueInUah).setScale(UAH_SCALE, RoundingMode.HALF_UP)
+                : null;
+
         return new PortfolioSummaryDto(
                 balancesByCurrency,
                 ratesToUah,
                 totalInUah,
+                metalValueInUah,
                 LocalDate.now(),
                 accounts.size()
         );
+    }
+
+    /**
+     * Current NBU value of all metal holdings in UAH, or {@code null} when the
+     * accounting price of a held metal (positive weight) is not stored. Metals
+     * without any account contribute nothing; accounts with zero weight never
+     * block the valuation because their value is zero.
+     */
+    private BigDecimal currentMetalValueInUah() {
+        try {
+            BigDecimal metalValue = BigDecimal.ZERO;
+            for (MetalHoldingsDto holding : getMetalHoldings()) {
+                if (holding.totalWeightGrams() == null
+                        || holding.totalWeightGrams().signum() == 0) {
+                    continue;
+                }
+                if (holding.valueInUah() == null) {
+                    log.warn("NBU accounting price is missing for held {} - total in UAH not available",
+                            holding.metalType());
+                    return null;
+                }
+                metalValue = metalValue.add(holding.valueInUah());
+            }
+            return metalValue;
+        } catch (Exception ex) {
+            log.warn("Could not value metal holdings at current NBU prices: {}", ex.getMessage());
+            return null;
+        }
     }
 
     @Override
