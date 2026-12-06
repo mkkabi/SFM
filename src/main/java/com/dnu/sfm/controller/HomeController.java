@@ -8,6 +8,7 @@ import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
+import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,6 +38,7 @@ public class HomeController {
     private static final Set<String> FEATURED_CURRENCIES = Set.of("USD", "EUR", "PLN", "GBP");
 
     private final NbuExchangeRateClient nbuExchangeRateClient;
+    private final NbuMetalPriceService nbuMetalPriceService;
     private final PortfolioValuationService portfolioValuationService;
     private final InflationEstimateService inflationEstimateService;
     private final BalanceHistoryService balanceHistoryService;
@@ -67,6 +69,23 @@ public class HomeController {
 
         model.addAttribute("ratesDate", today);
         model.addAttribute("exchangeRates", todayRates);
+
+        // NBU banking-metal accounting prices: keep the stored history current
+        // (idempotent, one fetch window per day at most), then serve the latest
+        // stored rows so the widget never depends on the remote API being up.
+        try {
+            nbuMetalPriceService.refreshCurrentPrices(today);
+        } catch (Exception ex) {
+            log.warn("Failed to refresh NBU metal prices: {}", ex.getMessage());
+        }
+        try {
+            List<NbuMetalPrice> metalPrices = nbuMetalPriceService.getLatestPrices();
+            model.addAttribute("metalPrices", metalPrices);
+            model.addAttribute("metalPricesDate", nbuMetalPriceService.findLatestPriceDate().orElse(null));
+        } catch (Exception ex) {
+            log.warn("Failed to load NBU metal prices: {}", ex.getMessage());
+            model.addAttribute("metalPrices", Collections.emptyList());
+        }
 
         Map<String, Double> balancesByCurrency = new LinkedHashMap<>();
         try {
