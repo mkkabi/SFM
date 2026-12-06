@@ -1,11 +1,17 @@
 package com.dnu.sfm.service.impl;
 
+import com.dnu.sfm.dto.MetalHoldingsDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.Currency;
+import com.dnu.sfm.model.MetalType;
+import com.dnu.sfm.model.NbuMetalPrice;
+import com.dnu.sfm.model.PreciousMetalAccount;
 import com.dnu.sfm.service.AccountService;
 import com.dnu.sfm.service.ExchangeRateProviderService;
+import com.dnu.sfm.service.NbuMetalPriceService;
 import com.dnu.sfm.service.PortfolioValuationService;
+import com.dnu.sfm.service.PreciousMetalAccountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,13 +20,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Default implementation: aggregates account principal per currency and values
- * the portfolio in UAH at the current NBU exchange rate.
+ * the portfolio in UAH at the current NBU exchange rate; additionally sums the
+ * metal weight per precious metal type and values it at the current NBU
+ * accounting price per gram.
  */
 @Slf4j
 @Service
@@ -30,8 +40,13 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
 
     private static final int UAH_SCALE = 2;
 
+    /** Weight scale of the aggregated metal holding (milligram precision). */
+    private static final int GRAM_SCALE = 3;
+
     private final AccountService accountService;
     private final ExchangeRateProviderService exchangeRateProviderService;
+    private final PreciousMetalAccountService preciousMetalAccountService;
+    private final NbuMetalPriceService nbuMetalPriceService;
 
     @Override
     public PortfolioSummaryDto getPortfolioSummary() {
@@ -96,5 +111,75 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
                 LocalDate.now(),
                 accounts.size()
         );
+    }
+
+    @Override
+    public List<MetalHoldingsDto> getMetalHoldings() {
+        // Total weight per metal over all precious metal accounts; the map key
+        // set doubles as "at least one account of that metal exists".
+        Map<MetalType, BigDecimal> weightsByMetal = new EnumMap<>(MetalType.class);
+        for (PreciousMetalAccount account : preciousMetalAccountService.getAllAccounts()) {
+            if (account == null || account.getMetalType() == null) {
+                continue;
+            }
+            BigDecimal weight = account.getTotalWeightGrams() != null
+                    ? account.getTotalWeightGrams()
+                    : BigDecimal.ZERO;
+            weightsByMetal.merge(account.getMetalType(), weight, BigDecimal::add);
+        }
+        if (weightsByMetal.isEmpty()) {
+            return List.of();
+        }
+
+        // Latest stored NBU price of every banking metal, keyed by val code.
+        // Served from the local store so the home page never depends on the
+        // remote API being up (the controller refreshes it before rendering).
+        Map<String, NbuMetalPrice> priceByValCode = new HashMap<>();
+        try {
+            for (NbuMetalPrice price : nbuMetalPriceService.getLatestPrices()) {
+                if (price != null && price.getValCode() != null) {
+                    priceByValCode.putIfAbsent(price.getValCode().trim().toUpperCase(), price);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Could not load NBU metal prices for the holdings valuation: {}", ex.getMessage());
+        }
+
+        // One row per metal type that has accounts, gold first (MetalType order).
+        List<MetalHoldingsDto> holdings = new ArrayList<>();
+        for (MetalType metalType : MetalType.values()) {
+            if (!weightsByMetal.containsKey(metalType)) {
+                continue;
+            }
+            BigDecimal weight = weightsByMetal.get(metalType).setScale(GRAM_SCALE, RoundingMode.HALF_UP);
+
+            String valCode = nbuValCode(metalType);
+            NbuMetalPrice price = priceByValCode.get(valCode);
+            BigDecimal pricePerGram = price != null ? price.getRatePerGram() : null;
+            BigDecimal valueInUah = pricePerGram != null
+                    ? weight.multiply(pricePerGram).setScale(UAH_SCALE, RoundingMode.HALF_UP)
+                    : null;
+
+            holdings.add(new MetalHoldingsDto(
+                    metalType,
+                    valCode,
+                    weight,
+                    pricePerGram,
+                    valueInUah,
+                    price != null ? price.getPriceDate() : null
+            ));
+        }
+        return holdings;
+    }
+
+    /**
+     * The NBU banking-metal symbol code a {@link MetalType} is quoted under:
+     * XAU for gold, XAG for silver.
+     */
+    private static String nbuValCode(MetalType metalType) {
+        return switch (metalType) {
+            case GOLD -> "XAU";
+            case SILVER -> "XAG";
+        };
     }
 }

@@ -15,7 +15,6 @@ import com.dnu.sfm.repository.MetalTransactionRepository;
 import com.dnu.sfm.repository.PreciousMetalAccountRepository;
 import com.dnu.sfm.service.PreciousMetalAccountService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,65 +24,65 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Manages precious metal accounts (gold / silver) and their physical metal
- * movements. Every successful movement updates the account weight and its
- * recorded value in one transaction and is registered as a
- * {@link MetalTransaction}, so the full history stays reconstructable.
+ * Default implementation of the precious metal account feature: gold/silver
+ * account creation (opening stock registered as the first ADD movement),
+ * weight movements with auto-selected single accounts, status changes and the
+ * per-account movement history.
  * <p>
- * Error messages are plain English strings matched by the
- * {@code UserMessages} translation catalog at presentation time
- * (see the {@code err.metal.*} bundle entries).
+ * Every successful movement keeps the two account-level figures in sync with
+ * the registered {@link MetalTransaction}: {@code totalWeightGrams} changes by
+ * the moved weight and the inherited {@code balance} changes by the value of
+ * the movement ({@code weight x price per gram}).
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountService {
+
+    /** Scale of the money value of a movement ({@code weight x price}). */
+    private static final int VALUE_SCALE = 2;
 
     private final PreciousMetalAccountRepository preciousMetalAccountRepository;
     private final MetalTransactionRepository metalTransactionRepository;
 
     // ------------------------------------------------------------------
-    // Account lifecycle
+    // Creation
     // ------------------------------------------------------------------
 
     @Override
     @Transactional
     public PreciousMetalAccount createAccount(PreciousMetalAccountDto accountDto) {
-        MetalType metalType = accountDto.metalType();
-        if (metalType == null) {
+        if (accountDto == null || accountDto.metalType() == null) {
             throw new IllegalArgumentException("Metal type must not be null");
         }
 
-        BigDecimal initialWeight = accountDto.totalWeightGrams() != null
-                ? accountDto.totalWeightGrams()
-                : BigDecimal.ZERO;
-        BigDecimal pricePerGram = accountDto.pricePerGram();
-        if (initialWeight.signum() > 0 && (pricePerGram == null || pricePerGram.signum() <= 0)) {
-            throw new IllegalArgumentException(
-                    "A price per gram is required when the account is created with an initial weight");
-        }
-
-        // Accounts always start empty; the opening stock, when present, is
-        // registered below as the first ADD movement so weight and value are
-        // only ever changed through registered transactions.
-        PreciousMetalAccount account = switch (metalType) {
+        // The concrete subclass fixes the metal type of the account.
+        PreciousMetalAccount account = switch (accountDto.metalType()) {
             case GOLD -> new GoldAccount(accountDto.name(), BigDecimal.ZERO,
                     accountDto.currency(), accountDto.startDate());
             case SILVER -> new SilverAccount(accountDto.name(), BigDecimal.ZERO,
                     accountDto.currency(), accountDto.startDate());
         };
         account.setStatus(accountDto.status() != null ? accountDto.status() : AccountStatus.ACTIVE);
-        account = preciousMetalAccountRepository.save(account);
 
-        if (initialWeight.signum() > 0) {
-            registerMovement(account, MetalTransactionType.ADD, metalType,
-                    initialWeight, pricePerGram, accountDto.startDate());
-            account = preciousMetalAccountRepository.save(account);
+        // Opening stock: registered as the first ADD movement, so the recorded
+        // balance always reflects weight x purchase price per gram.
+        BigDecimal initialWeight = accountDto.totalWeightGrams();
+        if (initialWeight != null && initialWeight.signum() > 0) {
+            if (accountDto.pricePerGram() == null || accountDto.pricePerGram().signum() <= 0) {
+                throw new IllegalArgumentException(
+                        "A price per gram is required when the account is created with an initial weight");
+            }
+            registerMovement(account, MetalTransactionType.ADD, accountDto.metalType(),
+                    initialWeight, accountDto.pricePerGram(), accountDto.startDate());
         }
 
-        log.info("Created {} {}", metalType.getDisplayName(), account.describe());
-        return account;
+        return preciousMetalAccountRepository.save(account);
     }
+
+    // ------------------------------------------------------------------
+    // Lookups
+    // ------------------------------------------------------------------
 
     @Override
     @Transactional(readOnly = true)
@@ -105,16 +104,6 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
         return preciousMetalAccountRepository.findAllByMetalTypeOrderByNameAsc(metalType);
     }
 
-    @Override
-    @Transactional
-    public PreciousMetalAccount changeAccountStatus(Long id, AccountStatus newStatus) {
-        PreciousMetalAccount account = getAccountById(id);
-        account.setStatus(newStatus);
-        PreciousMetalAccount saved = preciousMetalAccountRepository.save(account);
-        log.info("Changed status of {} to {}", saved.describe(), newStatus);
-        return saved;
-    }
-
     // ------------------------------------------------------------------
     // Metal movements
     // ------------------------------------------------------------------
@@ -123,72 +112,91 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
     @Transactional
     public PreciousMetalAccount addMetal(Long accountId, MetalType metalType,
                                          BigDecimal weightGrams, BigDecimal pricePerGram, LocalDate date) {
-        return applyMovement(accountId, metalType, MetalTransactionType.ADD, weightGrams, pricePerGram, date);
+        return applyMovement(accountId, metalType, weightGrams, pricePerGram, date,
+                MetalTransactionType.ADD);
     }
 
     @Override
     @Transactional
     public PreciousMetalAccount withdrawMetal(Long accountId, MetalType metalType,
                                               BigDecimal weightGrams, BigDecimal pricePerGram, LocalDate date) {
-        return applyMovement(accountId, metalType, MetalTransactionType.WITHDRAW, weightGrams, pricePerGram, date);
+        return applyMovement(accountId, metalType, weightGrams, pricePerGram, date,
+                MetalTransactionType.WITHDRAW);
     }
+
+    // ------------------------------------------------------------------
+    // Status
+    // ------------------------------------------------------------------
+
+    @Override
+    @Transactional
+    public PreciousMetalAccount changeAccountStatus(Long id, AccountStatus newStatus) {
+        if (newStatus == null) {
+            throw new IllegalArgumentException("Account status must not be null");
+        }
+        PreciousMetalAccount account = getAccountById(id);
+        account.setStatus(newStatus);
+        return preciousMetalAccountRepository.save(account);
+    }
+
+    // ------------------------------------------------------------------
+    // History
+    // ------------------------------------------------------------------
 
     @Override
     @Transactional(readOnly = true)
     public List<MetalTransactionDto> getMetalTransactions(Long accountId) {
-        // Guard first so an unknown account fails with the documented exception
-        getAccountById(accountId);
-        return metalTransactionRepository.findByAccountIdOrderByDateDescIdDesc(accountId).stream()
+        PreciousMetalAccount account = getAccountById(accountId);
+        return metalTransactionRepository
+                .findByAccountIdOrderByDateDescIdDesc(account.getId())
+                .stream()
                 .map(MetalTransactionDto::from)
                 .toList();
     }
 
     // ------------------------------------------------------------------
-    // Internals
+    // Helpers
     // ------------------------------------------------------------------
 
+    /**
+     * Shared body of {@link #addMetal} and {@link #withdrawMetal}: validates
+     * the request, resolves and checks the account, applies the weight/value
+     * change and registers the movement.
+     */
     private PreciousMetalAccount applyMovement(Long accountId, MetalType metalType,
-                                               MetalTransactionType type, BigDecimal weightGrams,
-                                               BigDecimal pricePerGram, LocalDate date) {
-        // Validation runs before any repository access so bad input never
-        // touches the database
-        validateMovement(weightGrams, pricePerGram, date);
-
-        PreciousMetalAccount account = resolveAccount(accountId, metalType);
-        ensureActive(account);
-        if (type == MetalTransactionType.WITHDRAW) {
-            ensureSufficientMetal(account, weightGrams);
+                                               BigDecimal weightGrams, BigDecimal pricePerGram,
+                                               LocalDate date, MetalTransactionType type) {
+        if (weightGrams == null || weightGrams.signum() <= 0) {
+            throw new IllegalArgumentException("Metal weight must be positive");
         }
-
-        registerMovement(account, type, metalType, weightGrams, pricePerGram, date);
-        PreciousMetalAccount saved = preciousMetalAccountRepository.save(account);
-
-        log.info("Registered {} of {} {} g on {}",
-                type.name().toLowerCase(), weightGrams.toPlainString(),
-                metalType.getDisplayName(), account.getName());
-        return saved;
-    }
-
-    private void validateMovement(BigDecimal weightGrams, BigDecimal pricePerGram, LocalDate date) {
-        if (weightGrams == null || pricePerGram == null) {
-            throw new IllegalArgumentException(
-                    "Weight, price per gram and date are required for a metal movement");
+        if (pricePerGram == null || pricePerGram.signum() <= 0) {
+            throw new IllegalArgumentException("Price per gram must be positive");
         }
         if (date == null) {
             throw new IllegalArgumentException("The operation date must not be null");
         }
-        if (weightGrams.signum() <= 0) {
-            throw new IllegalArgumentException("Metal weight must be positive");
+
+        PreciousMetalAccount account = resolveAccount(accountId, metalType);
+        requireActive(account);
+
+        if (type == MetalTransactionType.WITHDRAW) {
+            BigDecimal held = account.getTotalWeightGrams();
+            if (held == null || weightGrams.compareTo(held) > 0) {
+                throw new IllegalArgumentException("Insufficient metal: total weight is "
+                        + (held != null ? held.toPlainString() : "0")
+                        + " g, cannot withdraw " + weightGrams.toPlainString() + " g");
+            }
         }
-        if (pricePerGram.signum() <= 0) {
-            throw new IllegalArgumentException("Price per gram must be positive");
-        }
+
+        registerMovement(account, type, metalType, weightGrams, pricePerGram, date);
+        return preciousMetalAccountRepository.save(account);
     }
 
     /**
-     * Resolves the target account of a movement: an explicit id must point to
-     * an account of the requested metal; without an id the single account of
-     * that metal is auto-selected, zero or several candidates are an error.
+     * Resolves the target account of a movement: the explicitly chosen account
+     * (verified against the requested metal) or, when {@code accountId} is
+     * null, the single account of that metal - zero or several candidates are
+     * an error because the movement would be ambiguous.
      */
     private PreciousMetalAccount resolveAccount(Long accountId, MetalType metalType) {
         if (accountId != null) {
@@ -216,29 +224,28 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
         return candidates.get(0);
     }
 
-    private void ensureActive(PreciousMetalAccount account) {
+    /** Only ACTIVE accounts accept metal movements. */
+    private void requireActive(PreciousMetalAccount account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw new InactiveAccountException("Precious metal account '" + account.getName()
-                    + "' is " + account.getStatus() + " - movements are only allowed on ACTIVE accounts");
-        }
-    }
-
-    private void ensureSufficientMetal(PreciousMetalAccount account, BigDecimal weightGrams) {
-        if (account.getTotalWeightGrams().compareTo(weightGrams) < 0) {
-            throw new IllegalArgumentException("Insufficient metal: total weight is "
-                    + account.getTotalWeightGrams().toPlainString() + " g, cannot withdraw "
-                    + weightGrams.toPlainString() + " g");
+                    + "' is " + account.getStatus()
+                    + " - movements are only allowed on ACTIVE accounts");
         }
     }
 
     /**
-     * Applies the movement to the account (weight and recorded value) and
-     * registers the transaction. ADD credits the value, WITHDRAW debits it.
+     * Applies one movement to the account (weight and recorded value) and
+     * registers it as a {@link MetalTransaction}. ADD credits weight and
+     * value, WITHDRAW debits them.
      */
-    private void registerMovement(PreciousMetalAccount account, MetalTransactionType type,
-                                  MetalType metalType, BigDecimal weightGrams,
-                                  BigDecimal pricePerGram, LocalDate date) {
-        BigDecimal totalValue = weightGrams.multiply(pricePerGram).setScale(2, RoundingMode.HALF_EVEN);
+    private void registerMovement(PreciousMetalAccount account,
+                                  MetalTransactionType type,
+                                  MetalType metalType,
+                                  BigDecimal weightGrams,
+                                  BigDecimal pricePerGram,
+                                  LocalDate date) {
+        BigDecimal totalValue = weightGrams.multiply(pricePerGram)
+                .setScale(VALUE_SCALE, RoundingMode.HALF_UP);
 
         if (type == MetalTransactionType.ADD) {
             account.setTotalWeightGrams(account.getTotalWeightGrams().add(weightGrams));
@@ -248,7 +255,8 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
             account.setBalance(account.getBalance().subtract(totalValue));
         }
 
-        metalTransactionRepository.save(new MetalTransaction(
-                account, type, metalType, weightGrams, pricePerGram, totalValue, date));
+        MetalTransaction movement = new MetalTransaction(account, type, metalType,
+                weightGrams, pricePerGram, totalValue, date);
+        metalTransactionRepository.save(movement);
     }
 }

@@ -87,6 +87,16 @@ public class HomeController {
             model.addAttribute("metalPrices", Collections.emptyList());
         }
 
+        // Total weight per metal type across all precious metal accounts,
+        // valued at the latest NBU accounting price, for the
+        // "Balances by Currency" section of the home screen.
+        try {
+            model.addAttribute("metalHoldings", portfolioValuationService.getMetalHoldings());
+        } catch (Exception ex) {
+            log.warn("Failed to compute metal holdings: {}", ex.getMessage());
+            model.addAttribute("metalHoldings", Collections.emptyList());
+        }
+
         Map<String, Double> balancesByCurrency = new LinkedHashMap<>();
         try {
             PortfolioSummaryDto summary = portfolioValuationService.getPortfolioSummary();
