@@ -2,12 +2,16 @@ package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.BalanceHistoryDto.BalanceStepDto;
+import com.dnu.sfm.exception.AccountNotFoundException;
+import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.MetalTransaction;
 import com.dnu.sfm.model.MetalTransactionType;
 import com.dnu.sfm.model.MetalType;
+import com.dnu.sfm.model.PreciousMetalAccount;
 import com.dnu.sfm.model.Transaction;
 import com.dnu.sfm.model.TransactionType;
+import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.repository.MetalTransactionRepository;
 import com.dnu.sfm.repository.TransactionRepository;
 import com.dnu.sfm.service.BalanceHistoryService;
@@ -57,8 +61,92 @@ public class BalanceHistoryServiceImpl implements BalanceHistoryService {
      */
     private static final int METAL_SCALE = 3;
 
+    /** Payload of an account without any balance-changing records yet. */
+    private static final BalanceHistoryDto EMPTY_HISTORY =
+            new BalanceHistoryDto(List.of(), Map.of());
+
     private final TransactionRepository transactionRepository;
     private final MetalTransactionRepository metalTransactionRepository;
+    private final AccountRepository accountRepository;
+
+    @Override
+    public BalanceHistoryDto getAccountBalanceHistory(Long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(
+                        "Account with id " + accountId + " not found"));
+
+        if (account instanceof PreciousMetalAccount) {
+            return metalAccountHistory(accountId);
+        }
+        return moneyAccountHistory(accountId, account.getCurrency());
+    }
+
+    /**
+     * Money series of one cash/deposit account: EVERY transaction touching
+     * the account changes its own balance - deposits, withdrawals, both legs
+     * of transfers and credited interest - so unlike the home page total no
+     * type is filtered out. Each step carries the balance snapshot the ledger
+     * stored right after the transaction, which is the authoritative recorded
+     * value; a cumulative fallback covers rows without a snapshot.
+     */
+    private BalanceHistoryDto moneyAccountHistory(Long accountId, Currency currency) {
+        List<Transaction> transactions = transactionRepository
+                .findByAccountIdOrderByTimestampAscIdAsc(accountId);
+
+        List<BalanceStepDto> steps = new ArrayList<>();
+        BigDecimal balance = BigDecimal.ZERO;
+
+        for (Transaction tx : transactions) {
+            if (tx == null || tx.getType() == null) {
+                continue;
+            }
+            balance = tx.getBalanceAfter() != null
+                    ? tx.getBalanceAfter()
+                    : balance.add(signedAmount(tx));
+            steps.add(new BalanceStepDto(
+                    tx.getTimestamp().toLocalDate(),
+                    balance.setScale(DISPLAY_SCALE, RoundingMode.HALF_EVEN)));
+        }
+
+        if (steps.isEmpty()) {
+            return EMPTY_HISTORY;
+        }
+        String code = (currency != null ? currency : Currency.USD).name();
+        return new BalanceHistoryDto(List.of(code), Map.of(code, List.copyOf(steps)));
+    }
+
+    /**
+     * Gram series of one precious metal account: ADD credits the moved
+     * weight, WITHDRAW debits it, each step on the user-entered movement
+     * date - the same semantics the home page metal series use, restricted
+     * to a single account.
+     */
+    private BalanceHistoryDto metalAccountHistory(Long accountId) {
+        List<MetalTransaction> movements = metalTransactionRepository
+                .findByAccountIdOrderByDateAscIdAsc(accountId);
+
+        List<BalanceStepDto> steps = new ArrayList<>();
+        BigDecimal totalGrams = BigDecimal.ZERO;
+        MetalType metalType = null;
+
+        for (MetalTransaction movement : movements) {
+            if (movement == null || movement.getType() == null
+                    || movement.getWeightGrams() == null || movement.getMetalType() == null) {
+                continue;
+            }
+            metalType = movement.getMetalType();
+            totalGrams = totalGrams.add(signedWeight(movement));
+            steps.add(new BalanceStepDto(
+                    movement.getDate(),
+                    totalGrams.setScale(METAL_SCALE, RoundingMode.HALF_EVEN)));
+        }
+
+        if (steps.isEmpty() || metalType == null) {
+            return EMPTY_HISTORY;
+        }
+        String code = metalValCode(metalType);
+        return new BalanceHistoryDto(List.of(code), Map.of(code, List.copyOf(steps)));
+    }
 
     @Override
     public BalanceHistoryDto getBalanceHistory() {

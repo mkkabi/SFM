@@ -15,4 +15,10 @@ public interface MetalTransactionRepository extends JpaRepository<MetalTransacti
      */
     List<MetalTransaction> findByAccountIdOrderByDateDescIdDesc(Long accountId);
 
+    /**
+     * All metal movements of one account, oldest first - the chronological
+     * order the per-account metal holdings chart replays.
+     */
+    List<MetalTransaction> findByAccountIdOrderByDateAscIdAsc(Long accountId);
+
 }

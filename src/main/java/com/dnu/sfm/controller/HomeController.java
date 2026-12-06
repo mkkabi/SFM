@@ -6,6 +6,7 @@ import com.dnu.sfm.config.DataInitializer;
 import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
+import com.dnu.sfm.exception.AccountNotFoundException;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
 import com.dnu.sfm.model.NbuMetalPrice;
@@ -19,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -151,6 +153,23 @@ public class HomeController {
     @ResponseBody
     public ResponseEntity<BalanceHistoryDto> balanceHistory() {
         return ResponseEntity.ok(balanceHistoryService.getBalanceHistory());
+    }
+
+    /**
+     * Step-function balance history of ONE account, consumed by the chart on
+     * the account's transactions page. Money accounts plot their own balance
+     * (every transaction type counts, transfers included); precious metal
+     * accounts plot the grams held, keyed by the NBU banking-metal symbol.
+     * Responds 404 for an unknown account id.
+     */
+    @GetMapping("/api/accounts/{accountId}/balance-history")
+    @ResponseBody
+    public ResponseEntity<BalanceHistoryDto> accountBalanceHistory(@PathVariable Long accountId) {
+        try {
+            return ResponseEntity.ok(balanceHistoryService.getAccountBalanceHistory(accountId));
+        } catch (AccountNotFoundException ex) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping({"/interest-calculator", "interest-calc"})
