@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.addMetalAccount')}">
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+      <!-- Navigation / Back link -->
+      <div class="mb-3">
+        <a th:href="@{/accounts}" class="text-decoration-none text-muted">
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backAccounts}">Back to Accounts</span>
+        </a>
+      </div>
+
+      <div class="card card-custom p-4 p-md-5">
+        <div class="d-flex align-items-center mb-4">
+          <div class="bg-warning text-dark rounded-3 p-3 me-3">
+            <i class="bi bi-gem fs-3"></i>
+          </div>
+          <div>
+            <h3 class="mb-1 fw-bold" th:text="#{metal.new.title}">Create New Precious Metal Account</h3>
+            <p class="text-muted mb-0" th:text="#{metal.new.subtitle}">Track physical gold or silver holdings by weight in grams.</p>
+          </div>
+        </div>
+
+        <!-- Flash error raised by the service (e.g. initial weight without a price) -->
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+
+        <!-- Form bound to the PreciousMetalAccountDto form-backing object -->
+        <form th:action="@{/precious-metal-accounts/new}" th:object="${account}" method="post" novalidate>
+
+          <!-- Global validation error alert (inside form context) -->
+          <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Validation error</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+          </div>
+
+          <div class="row g-3">
+            <!-- Account Name -->
+            <div class="col-md-6">
+              <label for="accountName" class="form-label">
+                <span th:text="#{common.field.name}">Account Name</span> <span class="text-danger">*</span>
+              </label>
+              <input type="text"
+                     id="accountName"
+                     th:field="*{name}"
+                     class="form-control"
+                     th:errorclass="is-invalid"
+                     th:placeholder="#{metal.new.namePlaceholder}">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">
+                Please provide an account name.
+              </div>
+            </div>
+
+            <!-- Metal Type -->
+            <div class="col-md-6">
+              <label for="metalType" class="form-label">
+                <span th:text="#{metal.new.metalType}">Metal Type</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-gem"></i></span>
+                <select id="metalType"
+                        th:field="*{metalType}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option th:each="m : ${T(com.dnu.sfm.model.MetalType).values()}"
+                          th:value="${m}"
+                          th:text="#{${'common.type.' + #strings.toLowerCase(m)}}">GOLD</option>
+                </select>
+              </div>
+              <div class="form-text" th:text="#{metal.new.metalTypeHelp}">Gold and silver holdings are tracked in separate accounts.</div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('metalType')}" th:errors="*{metalType}">
+                Please choose the metal.
+              </div>
+            </div>
+
+            <!-- Currency -->
+            <div class="col-md-6">
+              <label for="currency" class="form-label">
+                <span th:text="#{common.field.currency}">Currency</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-globe2"></i></span>
+                <select id="currency"
+                        th:field="*{currency}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option th:each="c : ${T(com.dnu.sfm.model.Currency).values()}"
+                          th:value="${c}"
+                          th:text="#{${'currency.' + c}}">USD</option>
+                </select>
+              </div>
+              <div class="form-text" th:text="#{metal.new.currencyHelp}">Currency in which prices per gram are recorded.</div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('currency')}" th:errors="*{currency}">
+                Please choose a currency.
+              </div>
+            </div>
+
+            <!-- Initial Weight -->
+            <div class="col-md-6">
+              <label for="totalWeightGrams" class="form-label">
+                <span th:text="#{metal.new.initialWeight}">Initial Weight (g)</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-hourglass-split"></i></span>
+                <input type="number"
+                       step="0.001"
+                       min="0"
+                       id="totalWeightGrams"
+                       th:field="*{totalWeightGrams}"
+                       class="form-control"
+                       th:errorclass="is-invalid"
+                       placeholder="0.000">
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('totalWeightGrams')}" th:errors="*{totalWeightGrams}">
+                Please specify a valid initial weight.
+              </div>
+            </div>
+
+            <!-- Purchase Price per Gram -->
+            <div class="col-md-6">
+              <label for="pricePerGram" class="form-label">
+                <span th:text="#{metal.new.pricePerGram}">Purchase Price per Gram</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-tags"></i></span>
+                <input type="number"
+                       step="0.0001"
+                       min="0"
+                       id="pricePerGram"
+                       th:field="*{pricePerGram}"
+                       class="form-control"
+                       th:errorclass="is-invalid"
+                       placeholder="0.0000">
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('pricePerGram')}" th:errors="*{pricePerGram}">
+                Please specify a valid price per gram.
+              </div>
+            </div>
+
+            <!-- Account Status -->
+            <div class="col-md-6">
+              <label for="status" class="form-label">
+                <span th:text="#{common.field.status}">Status</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-activity"></i></span>
+                <select id="status"
+                        th:field="*{status}"
+                        class="form-select"
+                        th:errorclass="is-invalid">
+                  <option th:each="s : ${T(com.dnu.sfm.model.AccountStatus).values()}"
+                          th:value="${s}"
+                          th:text="#{${'common.status.' + #strings.toLowerCase(s)}}">ACTIVE</option>
+                </select>
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('status')}" th:errors="*{status}">
+                Please choose an account status.
+              </div>
+            </div>
+
+            <!-- Start Date -->
+            <div class="col-md-6">
+              <label for="startDate" class="form-label">
+                <span th:text="#{common.field.startDate}">Start Date</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                <input type="date"
+                       id="startDate"
+                       th:field="*{startDate}"
+                       class="form-control"
+                       th:errorclass="is-invalid">
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}">
+                Please specify the opening date.
+              </div>
+            </div>
+          </div>
+
+          <!-- Hint about the initial stock -->
+          <div class="alert alert-light border mt-3 mb-0" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            <span th:text="#{metal.new.initialWeightHelp}">Optional opening stock. If a weight is entered, a purchase price per gram is required and the opening stock is registered as the first metal transaction.</span>
+          </div>
+
+          <hr class="my-4">
+
+          <!-- Actions -->
+          <div class="d-flex justify-content-end gap-2">
+            <a th:href="@{/accounts}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{metal.new.save}">Save Metal Account</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+
+</body>
+</html>

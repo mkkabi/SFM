@@ -6,8 +6,10 @@ import com.dnu.sfm.config.DataInitializer;
 import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
+import com.dnu.sfm.exception.AccountNotFoundException;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.ExchangeRate;
+import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.service.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -37,6 +40,7 @@ public class HomeController {
     private static final Set<String> FEATURED_CURRENCIES = Set.of("USD", "EUR", "PLN", "GBP");
 
     private final NbuExchangeRateClient nbuExchangeRateClient;
+    private final NbuMetalPriceService nbuMetalPriceService;
     private final PortfolioValuationService portfolioValuationService;
     private final InflationEstimateService inflationEstimateService;
     private final BalanceHistoryService balanceHistoryService;
@@ -45,6 +49,7 @@ public class HomeController {
     private final AccountRepository accountRepository;
     private final CashAccountService cashAccountService;
     private final DepositAccountService depositAccountService;
+    private final PreciousMetalAccountService preciousMetalAccountService;
     private final TransactionService transactionService;
     private final TransferService transferService;
 
@@ -66,6 +71,33 @@ public class HomeController {
 
         model.addAttribute("ratesDate", today);
         model.addAttribute("exchangeRates", todayRates);
+
+        // NBU banking-metal accounting prices: keep the stored history current
+        // (idempotent, one fetch window per day at most), then serve the latest
+        // stored rows so the widget never depends on the remote API being up.
+        try {
+            nbuMetalPriceService.refreshCurrentPrices(today);
+        } catch (Exception ex) {
+            log.warn("Failed to refresh NBU metal prices: {}", ex.getMessage());
+        }
+        try {
+            List<NbuMetalPrice> metalPrices = nbuMetalPriceService.getLatestPrices();
+            model.addAttribute("metalPrices", metalPrices);
+            model.addAttribute("metalPricesDate", nbuMetalPriceService.findLatestPriceDate().orElse(null));
+        } catch (Exception ex) {
+            log.warn("Failed to load NBU metal prices: {}", ex.getMessage());
+            model.addAttribute("metalPrices", Collections.emptyList());
+        }
+
+        // Total weight per metal type across all precious metal accounts,
+        // valued at the latest NBU accounting price, for the
+        // "Balances by Currency" section of the home screen.
+        try {
+            model.addAttribute("metalHoldings", portfolioValuationService.getMetalHoldings());
+        } catch (Exception ex) {
+            log.warn("Failed to compute metal holdings: {}", ex.getMessage());
+            model.addAttribute("metalHoldings", Collections.emptyList());
+        }
 
         Map<String, Double> balancesByCurrency = new LinkedHashMap<>();
         try {
@@ -123,6 +155,23 @@ public class HomeController {
         return ResponseEntity.ok(balanceHistoryService.getBalanceHistory());
     }
 
+    /**
+     * Step-function balance history of ONE account, consumed by the chart on
+     * the account's transactions page. Money accounts plot their own balance
+     * (every transaction type counts, transfers included); precious metal
+     * accounts plot the grams held, keyed by the NBU banking-metal symbol.
+     * Responds 404 for an unknown account id.
+     */
+    @GetMapping("/api/accounts/{accountId}/balance-history")
+    @ResponseBody
+    public ResponseEntity<BalanceHistoryDto> accountBalanceHistory(@PathVariable Long accountId) {
+        try {
+            return ResponseEntity.ok(balanceHistoryService.getAccountBalanceHistory(accountId));
+        } catch (AccountNotFoundException ex) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     @GetMapping({"/interest-calculator", "interest-calc"})
     public String interestCalculator(Model model) {
         return "gross-interest";
@@ -130,7 +179,7 @@ public class HomeController {
 
     @GetMapping({"/sample-data"})
     public String installSampleData(Model model) {
-        DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, transactionService, transferService);
+        DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, preciousMetalAccountService, transactionService, transferService);
 
 
         return "home";

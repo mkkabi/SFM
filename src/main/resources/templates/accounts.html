@@ -73,10 +73,19 @@
                 <span th:if="${account instanceof T(com.dnu.sfm.model.DepositAccount)}"
                       class="badge text-bg-info" th:text="#{common.type.deposit}">Deposit</span>
                                 <span th:unless="${account instanceof T(com.dnu.sfm.model.DepositAccount)}"
+                                      th:if="${account instanceof T(com.dnu.sfm.model.GoldAccount)}"
+                                      class="badge text-bg-warning" th:text="#{common.type.gold}">Gold</span>
+                                <span th:unless="${account instanceof T(com.dnu.sfm.model.DepositAccount)}"
+                                      th:if="${account instanceof T(com.dnu.sfm.model.SilverAccount)}"
+                                      class="badge text-bg-light text-dark border" th:text="#{common.type.silver}">Silver</span>
+                                <span th:unless="${account instanceof T(com.dnu.sfm.model.DepositAccount)
+                                        or account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
                                       class="badge text-bg-light text-dark border" th:text="#{common.type.cash}">Cash / Bank</span>
                             </td>
                             <td class="text-end font-monospace"
-                                th:text="|${account.balance} ${account.currency}|">0.00 USD</td>
+                                th:text="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}
+                                        ? |${account.totalWeightGrams} g · ${account.balance} ${account.currency}|
+                                        : |${account.balance} ${account.currency}|">0.00 USD</td>
                             <td class="text-center">
                                 <span th:if="${account.status.name() == 'ACTIVE'}" class="badge text-bg-success" th:text="#{common.status.active}">Active</span>
                                 <span th:if="${account.status.name() == 'FROZEN'}" class="badge text-bg-warning" th:text="#{common.status.frozen}">Frozen</span>
@@ -108,18 +117,32 @@
                                         <i class="bi bi-gear me-1"></i>
                                     </a>
 
-                                    <a th:attr="title=#{accounts.tooltip.manage},aria-label=#{accounts.tooltip.manage}" th:unless="${account instanceof T(com.dnu.sfm.model.DepositAccount)}"
+                                    <a th:attr="title=#{accounts.tooltip.manage},aria-label=#{accounts.tooltip.manage}" th:if="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
+                                       th:href="@{/precious-metal-accounts/{id}/update(id=${account.id})}"
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-gear me-1"></i>
+                                    </a>
+
+                                    <a th:attr="title=#{accounts.tooltip.manage},aria-label=#{accounts.tooltip.manage}" th:unless="${account instanceof T(com.dnu.sfm.model.DepositAccount) or account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
                                        th:href="@{/cash-accounts/{id}/update(id=${account.id})}"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-gear me-1"></i>
                                     </a>
 
-                                    <a th:attr="title=#{accounts.tooltip.analysis},aria-label=#{accounts.tooltip.analysis}" th:href="@{/accounts/{id}/analytics/currency-comparison(id=${account.id})}"
+                                    <a th:unless="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
+                                       th:attr="title=#{accounts.tooltip.analysis},aria-label=#{accounts.tooltip.analysis}" th:href="@{/accounts/{id}/analytics/currency-comparison(id=${account.id})}"
                                        class="btn btn-outline-primary">
                                         <i class="bi bi-graph-up-arrow me-1"></i>
                                     </a>
 
-                                    <a th:attr="title=#{accounts.tooltip.history},aria-label=#{accounts.tooltip.history}" th:href="@{/accounts/{id}/transactions(id=${account.id})}"
+                                    <a th:if="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
+                                       th:attr="title=#{accounts.tooltip.history},aria-label=#{accounts.tooltip.history}" th:href="@{/precious-metal-accounts/{id}/transactions(id=${account.id})}"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-clock-history me-1"></i>
+                                    </a>
+
+                                    <a th:unless="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
+                                       th:attr="title=#{accounts.tooltip.history},aria-label=#{accounts.tooltip.history}" th:href="@{/accounts/{id}/transactions(id=${account.id})}"
                                        class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-clock-history me-1"></i>
                                     </a>

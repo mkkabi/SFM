@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.updateMetal')}">
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+      <!-- Navigation / Back link -->
+      <div class="mb-3 d-flex justify-content-between">
+        <a th:href="@{/accounts}" class="text-decoration-none text-muted">
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backAccounts}">Back to Accounts</span>
+        </a>
+        <a th:href="@{/precious-metal-accounts/{id}/transactions(id=${account.id})}" class="text-decoration-none text-muted">
+          <i class="bi bi-clock-history"></i> <span th:text="#{metal.update.historyLink}">Metal Transactions</span>
+        </a>
+      </div>
+
+      <div class="card card-custom p-4 p-md-5">
+        <div class="d-flex align-items-center mb-4">
+          <div class="bg-warning text-dark rounded-3 p-3 me-3">
+            <i class="bi bi-gem fs-3"></i>
+          </div>
+          <div>
+            <h3 class="mb-1 fw-bold" th:text="${account.name}">Account Name</h3>
+            <p class="text-muted mb-0">
+              <span class="badge text-bg-warning" th:text="#{${'common.type.' + #strings.toLowerCase(account.metalType)}}">GOLD</span>
+              &middot;
+              <span class="fw-semibold" th:text="|#{metal.update.totalWeight}: ${account.totalWeightGrams} g|">Total weight: 0.000 g</span>
+              &middot;
+              <span th:text="|#{metal.update.holdingsValue}: ${account.balance} ${account.currency}|">Holdings value: 0.00 USD</span>
+              &middot;
+              <span th:text="#{${'common.status.' + #strings.toLowerCase(account.status)}}">ACTIVE</span>
+              &middot; <span th:text="#{metal.update.opened}">opened</span> <span th:text="${account.startDate}">2026-01-01</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Flash error set by PreciousMetalAccountController after a failed update -->
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+
+        <form th:action="@{/precious-metal-accounts/{id}/update(id=${account.id})}" method="post">
+
+          <div class="row g-3">
+            <!-- Operation -->
+            <div class="col-md-6">
+              <label for="operation" class="form-label" th:text="#{metal.update.operation}">Operation</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-arrow-left-right"></i></span>
+                <select id="operation" name="operation" class="form-select">
+                  <option value="" th:text="#{metal.update.opNone}">No movement</option>
+                  <option value="ADD" th:text="#{metal.update.opAdd}">Add metal</option>
+                  <option value="WITHDRAW" th:text="#{metal.update.opWithdraw}">Withdraw metal</option>
+                </select>
+              </div>
+              <div class="form-text" th:text="#{metal.update.operationHelp}">Pick an operation and enter the weight, price and date below.</div>
+            </div>
+
+            <!-- Weight -->
+            <div class="col-md-6">
+              <label for="weightGrams" class="form-label" th:text="#{metal.update.weight}">Weight (g)</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-hourglass-split"></i></span>
+                <input type="number"
+                       step="0.001"
+                       min="0.001"
+                       id="weightGrams"
+                       name="weightGrams"
+                       class="form-control"
+                       placeholder="0.000">
+              </div>
+              <div class="form-text" th:text="|#{metal.update.available} ${account.totalWeightGrams} g|">Currently held: 0.000 g</div>
+            </div>
+
+            <!-- Price per gram -->
+            <div class="col-md-6">
+              <label for="pricePerGram" class="form-label" th:text="#{metal.update.price}">Price per Gram</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-tags"></i></span>
+                <input type="number"
+                       step="0.0001"
+                       min="0.0001"
+                       id="pricePerGram"
+                       name="pricePerGram"
+                       class="form-control"
+                       placeholder="0.0000">
+              </div>
+              <div class="form-text" th:text="|#{metal.add.priceHelp} (${account.currency})|">Recorded in the account currency (USD).</div>
+            </div>
+
+            <!-- Date -->
+            <div class="col-md-6">
+              <label for="date" class="form-label" th:text="#{metal.add.date}">Date</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                <input type="date"
+                       id="date"
+                       name="date"
+                       class="form-control">
+              </div>
+              <div class="form-text" th:text="#{metal.add.dateHelp}">The date the metal was physically added or withdrawn (backdating allowed).</div>
+            </div>
+
+            <!-- Status -->
+            <div class="col-md-6">
+              <label for="status" class="form-label" th:text="#{metal.update.accountStatus}">Account Status</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-activity"></i></span>
+                <select id="status" name="status" class="form-select">
+                  <option th:each="s : ${T(com.dnu.sfm.model.AccountStatus).values()}"
+                          th:value="${s}"
+                          th:text="#{${'common.status.' + #strings.toLowerCase(s)}}"
+                          th:selected="${s == account.status}">ACTIVE</option>
+                </select>
+              </div>
+              <div class="form-text" th:text="#{metal.update.activeOnlyHelp}">Movements are only possible while the status is ACTIVE.</div>
+            </div>
+          </div>
+
+          <hr class="my-4">
+
+          <!-- Actions -->
+          <div class="d-flex justify-content-end gap-2">
+            <a th:href="@{/accounts}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{metal.update.apply}">Apply Changes</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+
+</body>
+</html>

@@ -16,6 +16,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByAccountIdOrderByTimestampDescIdDesc(Long accountId);
 
     /**
+     * All transactions of one account, oldest first - the chronological order
+     * the per-account balance history chart replays.
+     */
+    List<Transaction> findByAccountIdOrderByTimestampAscIdAsc(Long accountId);
+
+    /**
      * All legs of all transfers (DEBIT and CREDIT rows carrying a transfer
      * reference), newest first. The transfer history page groups these rows
      * by {@code transferRef} to build one entry per movement.

@@ -23,25 +23,31 @@
     <!--  SLIM TOP STRIP: welcome headline + quick actions  -->
     <!--  on one line (no bulky banner)                     -->
     <!-- ================================================= -->
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
-        <div>
-            <h1 class="fs-3 fw-bold text-dark mb-1" th:text="#{home.welcome.title}">Welcome to Your Financial Overview</h1>
-            <p class="text-muted mb-0" th:text="#{home.welcome.subtitle}">
-                Track multi-currency cash holdings, monitor term deposits, and analyze your opportunity cost with official NBU rates.
-            </p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a th:href="@{/accounts}" class="btn btn-primary px-4 py-2">
-                <i class="bi bi-wallet2 me-1"></i> <span th:text="#{home.action.viewAccounts}">View All Accounts</span>
-            </a>
-            <a th:href="@{/cash-accounts/new}" class="btn btn-outline-primary px-3 py-2">
-                <i class="bi bi-plus-circle me-1"></i> <span th:text="#{home.action.newCash}">New Cash Account</span>
-            </a>
-            <a th:href="@{/deposit-accounts/new}" class="btn btn-outline-secondary px-3 py-2">
-                <i class="bi bi-bank me-1"></i> <span th:text="#{home.action.newDeposit}">New Deposit Account</span>
-            </a>
-        </div>
-    </div>
+<!--    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">-->
+<!--        <div>-->
+<!--            <h1 class="fs-3 fw-bold text-dark mb-1" th:text="#{home.welcome.title}">Welcome to Your Financial Overview</h1>-->
+<!--            <p class="text-muted mb-0" th:text="#{home.welcome.subtitle}">-->
+<!--                Track multi-currency cash holdings, monitor term deposits, and analyze your opportunity cost with official NBU rates.-->
+<!--            </p>-->
+<!--        </div>-->
+<!--        <div class="d-flex flex-wrap gap-2">-->
+<!--            <a th:href="@{/accounts}" class="btn btn-primary px-4 py-2">-->
+<!--                <i class="bi bi-wallet2 me-1"></i> <span th:text="#{home.action.viewAccounts}">View All Accounts</span>-->
+<!--            </a>-->
+<!--            <a th:href="@{/cash-accounts/new}" class="btn btn-outline-primary px-3 py-2">-->
+<!--                <i class="bi bi-plus-circle me-1"></i> <span th:text="#{home.action.newCash}">New Cash Account</span>-->
+<!--            </a>-->
+<!--            <a th:href="@{/deposit-accounts/new}" class="btn btn-outline-secondary px-3 py-2">-->
+<!--                <i class="bi bi-bank me-1"></i> <span th:text="#{home.action.newDeposit}">New Deposit Account</span>-->
+<!--            </a>-->
+<!--            <a th:href="@{/precious-metal-accounts/new}" class="btn btn-outline-warning px-3 py-2">-->
+<!--                <i class="bi bi-gem me-1"></i> <span th:text="#{home.action.newMetal}">New Metal Account</span>-->
+<!--            </a>-->
+<!--            <a th:href="@{/precious-metal-accounts/add-metal}" class="btn btn-outline-secondary px-3 py-2">-->
+<!--                <i class="bi bi-arrow-down-up me-1"></i> <span th:text="#{home.action.addMetal}">Add / Withdraw Metal</span>-->
+<!--            </a>-->
+<!--        </div>-->
+<!--    </div>-->
 
     <div class="row g-3">
 
@@ -78,6 +84,12 @@
                     <p class="small text-muted mt-3 mb-0" id="bhNote">
                         <i class="bi bi-info-circle me-1"></i>
                         <span th:text="#{home.bh.note}">The line is a step function of your actual ledger: deposits and credited deposit interest raise the total, withdrawals lower it, each exactly on the date the transaction was recorded. Transfers between your own accounts (including deposit payouts) do not change the total and are not plotted.</span>
+                    </p>
+
+                    <!-- Shown instead of bhNote while a precious metal series is active -->
+                    <p class="small text-muted mt-3 mb-0" id="bhNoteMetal" style="display: none;">
+                        <i class="bi bi-gem me-1"></i>
+                        <span th:text="#{home.bh.note.metal}">For gold and silver the chart tracks the physical holdings in grams across all accounts of that metal: every purchase raises the line and every withdrawal lowers it, exactly on the movement date. The current market value of the holdings is shown in the Metal Holdings block below.</span>
                     </p>
                 </div>
             </div>
@@ -305,6 +317,73 @@
             </div>
 
             <!-- ============================================== -->
+            <!--  CURRENT NBU METAL PRICES                       -->
+            <!--  banking metals: XAU XAG XPT XPD                -->
+            <!-- ============================================== -->
+            <div class="card border-0 shadow-sm rate-card mb-3">
+                <div class="card-body p-3">
+                    <!-- Widget Header -->
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="bi bi-gem text-warning me-1"></i> <span th:text="#{home.metals.title}">NBU Metal Prices</span>
+                            </h6>
+                            <small class="text-muted" th:if="${metalPricesDate != null}"
+                                   th:text="#{home.metals.effective} + ' ' + ${#temporals.format(metalPricesDate, 'dd.MM.yyyy')}">
+                                Effective: Today
+                            </small>
+                        </div>
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle"
+                              th:text="#{home.metals.unit}">
+                                UAH / troy oz
+                        </span>
+                    </div>
+
+                    <!-- Metal Prices List -->
+                    <div th:if="${not #lists.isEmpty(metalPrices)}" class="vstack gap-2">
+                        <div th:each="metal : ${metalPrices}"
+                             th:with="metalName=${#messages.msgOrNull('home.metals.' + #strings.toLowerCase(metal.valCode))} ?: ${metal.nameEn != null ? metal.nameEn : metal.valCode}"
+                             class="d-flex justify-content-between align-items-center bg-white p-2 rounded border">
+                            <div class="d-flex align-items-center">
+                                <div class="currency-badge currency-badge-sm rounded-circle bg-light text-warning fw-bold d-flex align-items-center justify-content-center border me-3"
+                                     th:text="${metal.valCode}">
+                                    XAU
+                                </div>
+                                <div>
+                                    <span class="fw-bold d-block text-dark" th:text="${metalName}">Gold</span>
+                                    <small class="text-muted"
+                                           th:text="'&asymp; ' + ${#numbers.formatDecimal(metal.ratePerGram, 1, 'COMMA', 2, 'POINT')} + ' ' + #{home.metals.perGramUnit}">
+                                        &asymp; 5,404.36 &thinsp;&#8372;/g
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="fs-6 fw-bold text-dark"
+                                      th:text="${#numbers.formatDecimal(metal.ratePerUnit, 1, 'COMMA', 2, 'POINT')} + ' &#8372;'">
+                                    168,092.68 &#8372;
+                                </span>
+                                <small class="text-muted d-block" th:text="#{home.metals.perOunce}">per troy ounce</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fallback if metal prices couldn't be loaded -->
+                    <div th:if="${#lists.isEmpty(metalPrices)}" class="text-center py-3 text-muted small">
+                        <i class="bi bi-exclamation-circle text-warning fs-5 d-block mb-1"></i>
+                        <span th:text="#{home.metals.unavailable}">Metal prices currently unavailable from NBU API.</span>
+                    </div>
+
+                    <!-- Footer notice -->
+                    <div class="text-end mt-2">
+                        <small class="text-secondary" style="font-size: 0.75rem;"
+                               th:text="#{home.metals.source}">
+                            Source: bank.gov.ua
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
             <!--  TOTAL BALANCE SECTION: ALL ACCOUNTS IN UAH    -->
             <!-- ============================================== -->
             <div class="card border-0 shadow-sm bg-white mb-3">
@@ -349,6 +428,12 @@
                                 </div>
                             </div>
                         </div>
+
+                        <small class="text-warning-emphasis d-block mt-2"
+                               th:if="${portfolioSummary.metalValueInUah != null and portfolioSummary.metalValueInUah > 0}">
+                            <i class="bi bi-gem me-1"></i>
+                            <span th:text="#{home.total.metalsNote(${#numbers.formatDecimal(portfolioSummary.metalValueInUah, 1, 'COMMA', 2, 'POINT')})}">Including precious metals worth &asymp; 54,043.60 &#8372;, valued at the current NBU accounting prices.</span>
+                        </small>
 
                         <small class="text-muted d-block mt-2">
                             <i class="bi bi-info-circle me-1"></i>
@@ -409,13 +494,13 @@
                             <div class="text-end">
                                 <span class="fw-bold text-dark d-block"
                                       th:if="${portfolioSummary.ratesToUah[entry.key] != null}"
-                                      th:text="'≈ ' + ${#numbers.formatDecimal(entry.value * portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' ₴'">
-                                    ≈ 0.00 ₴
+                                      th:text="'&asymp; ' + ${#numbers.formatDecimal(entry.value * portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' &#8372;'">
+                                    &asymp; 0.00 &#8372;
                                 </span>
                                 <small class="text-muted"
                                        th:if="${portfolioSummary.ratesToUah[entry.key] != null and entry.key.name() != 'UAH'}"
-                                       th:text="#{home.total.rate} + ' ' + ${#numbers.formatDecimal(portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' ₴'">
-                                    Rate: 41.50 ₴
+                                       th:text="#{home.total.rate} + ' ' + ${#numbers.formatDecimal(portfolioSummary.ratesToUah[entry.key], 1, 'COMMA', 2, 'POINT')} + ' &#8372;'">
+                                    Rate: 41.50 &#8372;
                                 </small>
                                 <small class="text-muted d-block"
                                        th:if="${entry.key.name() == 'UAH'}" th:text="#{home.byCurrency.base}">Base currency</small>
@@ -425,6 +510,54 @@
                                 </small>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- ============================================== -->
+                    <!--  METAL HOLDINGS: total weight per metal type,  -->
+                    <!--  valued at the current NBU accounting price    -->
+                    <!-- ============================================== -->
+                    <div th:if="${not #lists.isEmpty(metalHoldings)}" class="mt-3">
+                        <h6 class="text-uppercase text-muted small fw-semibold mb-2">
+                            <i class="bi bi-gem text-warning me-1"></i> <span th:text="#{home.byCurrency.metalsTitle}">Metal Holdings</span>
+                        </h6>
+                        <div class="vstack gap-2">
+                            <div th:each="holding : ${metalHoldings}"
+                                 class="d-flex justify-content-between align-items-center p-2 rounded border bg-white">
+                                <div class="d-flex align-items-center">
+                                    <div class="currency-badge currency-badge-sm rounded-circle bg-light text-warning fw-bold d-flex align-items-center justify-content-center border me-3"
+                                         th:text="${holding.valCode}">XAU</div>
+                                    <div>
+                                        <span class="fw-bold d-block text-dark"
+                                              th:text="${#messages.msgOrNull('home.metals.' + #strings.toLowerCase(holding.valCode))} ?: ${holding.metalType.displayName}">Gold</span>
+                                        <small class="text-muted">
+                                            <span th:text="#{home.byCurrency.metal.weight}">Weight:</span>
+                                            <span class="text-dark"
+                                                  th:text="${#numbers.formatDecimal(holding.totalWeightGrams, 1, 'COMMA', 3, 'POINT')} + ' g'">0.000 g</span>
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <span class="fw-bold text-dark d-block"
+                                          th:if="${holding.valueInUah != null}"
+                                          th:text="'&asymp; ' + ${#numbers.formatDecimal(holding.valueInUah, 1, 'COMMA', 2, 'POINT')} + ' &#8372;'">
+                                        &asymp; 0.00 &#8372;
+                                    </span>
+                                    <small class="text-muted"
+                                           th:if="${holding.pricePerGramUah != null}"
+                                           th:text="#{home.byCurrency.metal.price} + ' ' + ${#numbers.formatDecimal(holding.pricePerGramUah, 1, 'COMMA', 2, 'POINT')} + ' ' + #{home.metals.perGramUnit}">
+                                        Price: 5,404.36 &#8372;/g
+                                    </small>
+                                    <small class="text-warning-emphasis d-block"
+                                           th:if="${holding.pricePerGramUah == null}">
+                                        <i class="bi bi-exclamation-circle me-1"></i><span th:text="#{home.byCurrency.metal.noPrice}">NBU price unavailable</span>
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mt-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            <span th:text="#{home.byCurrency.metalsNote}">Valued at the current NBU accounting price.</span>
+                        </small>
                     </div>
                 </div>
             </div>
@@ -516,7 +649,11 @@
         totalBalance: /*[[#{home.bh.dataset.total}]]*/ 'Total balance',
         totalBalanceCur: /*[[#{home.bh.axis.totalOf}]]*/ 'Total balance ({0})',
         axisDate: /*[[#{home.bh.axis.date}]]*/ 'Date',
-        tooltipBalance: /*[[#{home.bh.tooltip.balance}]]*/ ' Balance: '
+        tooltipBalance: /*[[#{home.bh.tooltip.balance}]]*/ ' Balance: ',
+        metalNames: {
+            XAU: /*[[#{home.metals.xau}]]*/ 'Gold',
+            XAG: /*[[#{home.metals.xag}]]*/ 'Silver'
+        }
     };
 
     /** Plural forms for "year(s)": "singular|plural" (EN) or "one|few|many" (UK). */
@@ -805,15 +942,25 @@
         }
 
         const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
+        // Precious metal series (XAU gold / XAG silver) come in GRAMS, not money
+        const METAL_CODES = new Set(['XAU', 'XAG']);
         const fmt = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        // grams keep their milligram precision in the tooltip
+        const fmtGrams = new Intl.NumberFormat(I18N.locale, {maximumFractionDigits: 3});
         const fmtCompact = new Intl.NumberFormat(I18N.locale, {notation: 'compact', maximumFractionDigits: 1});
         // yyyy-mm-dd in UTC - the API emits ISO dates and Date.parse reads them as UTC midnight
         const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-CA', {timeZone: 'UTC'});
 
+        const isMetalCode = (code) => METAL_CODES.has(code);
+        /** Localized series label: metal names for XAU/XAG, the code itself for currencies. */
+        const labelFor = (code) => (I18N.metalNames && I18N.metalNames[code]) || code;
+
         const els = {
             empty: document.getElementById('bhEmpty'),
             wrap: document.getElementById('bhChartWrap'),
-            label: document.getElementById('bhCurrencyLabel')
+            label: document.getElementById('bhCurrencyLabel'),
+            note: document.getElementById('bhNote'),
+            noteMetal: document.getElementById('bhNoteMetal')
         };
 
         let payload = null;   // {currencies: [...], stepsByCurrency: {UAH: [{date, balanceAfter}, ...]}}
@@ -844,10 +991,15 @@
 
         function render(currency) {
             activeCurrency = currency;
-            els.label.textContent = currency;
+            const metal = isMetalCode(currency);
+            const label = labelFor(currency);
+            els.label.textContent = label;
+            // the fiat note explains transfers; the metal note explains grams
+            els.note.style.display = metal ? 'none' : '';
+            els.noteMetal.style.display = metal ? '' : 'none';
             const steps = (payload.stepsByCurrency && payload.stepsByCurrency[currency]) || [];
             chart.data.datasets[0].data = stepPoints(steps);
-            chart.options.scales.y.title.text = i18nFmt(I18N.totalBalanceCur, currency);
+            chart.options.scales.y.title.text = i18nFmt(I18N.totalBalanceCur, label);
             chart.update();
 
             switchEl.querySelectorAll('button').forEach((b) => {
@@ -862,7 +1014,9 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'btn btn-outline-primary' + (index === 0 ? ' active' : '');
-                button.textContent = (SYMBOLS[currency] ? SYMBOLS[currency] + ' ' : '') + currency;
+                button.textContent = isMetalCode(currency)
+                    ? labelFor(currency) + ' (' + currency + ')'
+                    : (SYMBOLS[currency] ? SYMBOLS[currency] + ' ' : '') + currency;
                 button.dataset.currency = currency;
                 button.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
                 button.addEventListener('click', () => {
@@ -912,7 +1066,11 @@
                     y: {
                         beginAtZero: true,
                         title: {display: true, text: I18N.totalBalance, font: {weight: 'bold'}},
-                        ticks: {callback: (value) => (SYMBOLS[activeCurrency] || '') + fmtCompact.format(value)}
+                        ticks: {
+                            callback: (value) => (isMetalCode(activeCurrency)
+                                ? fmtCompact.format(value) + ' g'
+                                : (SYMBOLS[activeCurrency] || '') + fmtCompact.format(value))
+                        }
                     }
                 },
                 plugins: {
@@ -922,9 +1080,10 @@
                         callbacks: {
                             title: (items) => fmtDate(items[0].parsed.x),
                             label: (item) => {
-                                const sym = SYMBOLS[activeCurrency] || '';
-                                // paired points at one x show the balance before and after the jump
-                                return I18N.tooltipBalance + sym + fmt.format(item.parsed.y);
+                                // paired points at one x show the holdings before and after the jump
+                                return isMetalCode(activeCurrency)
+                                    ? I18N.tooltipBalance + fmtGrams.format(item.parsed.y) + ' g'
+                                    : I18N.tooltipBalance + (SYMBOLS[activeCurrency] || '') + fmt.format(item.parsed.y);
                             }
                         }
                     }

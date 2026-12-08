@@ -5,8 +5,14 @@ import com.dnu.sfm.dto.BalanceHistoryDto.BalanceStepDto;
 import com.dnu.sfm.model.CashAccount;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.DepositAccount;
+import com.dnu.sfm.model.GoldAccount;
+import com.dnu.sfm.model.MetalTransaction;
+import com.dnu.sfm.model.MetalTransactionType;
+import com.dnu.sfm.model.MetalType;
+import com.dnu.sfm.model.SilverAccount;
 import com.dnu.sfm.model.Transaction;
 import com.dnu.sfm.model.TransactionType;
+import com.dnu.sfm.repository.MetalTransactionRepository;
 import com.dnu.sfm.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +44,9 @@ class BalanceHistoryServiceImplTest {
 
     @Mock
     private TransactionRepository transactionRepository;
+
+    @Mock
+    private MetalTransactionRepository metalTransactionRepository;
 
     @InjectMocks
     private BalanceHistoryServiceImpl service;
@@ -152,5 +161,79 @@ class BalanceHistoryServiceImplTest {
 
         assertThat(dto.currencies()).isEmpty();
         assertThat(dto.stepsByCurrency()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Metal movements build gram-based XAU/XAG series after the fiat currencies")
+    void metalMovementsBuildGramSeriesAfterFiatCurrencies() {
+        GoldAccount bullion = new GoldAccount("Gold Bullion", new BigDecimal("30.000"),
+                Currency.USD, LocalDate.of(2026, 1, 1));
+        bullion.setId(10L);
+        GoldAccount coins = new GoldAccount("Gold Coins", new BigDecimal("20.000"),
+                Currency.USD, LocalDate.of(2026, 1, 12));
+        coins.setId(11L);
+        SilverAccount silver = new SilverAccount("Silver Collection", new BigDecimal("500.000"),
+                Currency.USD, LocalDate.of(2026, 1, 20));
+        silver.setId(12L);
+
+        when(transactionRepository.findAll()).thenReturn(List.of(
+                tx(wallet, TransactionType.DEPOSIT, "700.00", LocalDateTime.of(2026, 1, 10, 9, 0))));
+        // repository returns the movements of all accounts in arbitrary order;
+        // ids act as the tie-breaker when two movements share the same date
+        MetalTransaction backdated = new MetalTransaction(bullion, MetalTransactionType.ADD,
+                MetalType.GOLD, new BigDecimal("30.000"),
+                new BigDecimal("5000.0000"), new BigDecimal("150000.00"), LocalDate.of(2026, 1, 5));
+        backdated.setId(31L);
+        MetalTransaction topUp = new MetalTransaction(coins, MetalTransactionType.ADD,
+                MetalType.GOLD, new BigDecimal("20.000"),
+                new BigDecimal("5100.0000"), new BigDecimal("102000.00"), LocalDate.of(2026, 1, 12));
+        topUp.setId(32L);
+        MetalTransaction sale = new MetalTransaction(coins, MetalTransactionType.WITHDRAW,
+                MetalType.GOLD, new BigDecimal("5.000"),
+                new BigDecimal("5200.0000"), new BigDecimal("26000.00"), LocalDate.of(2026, 2, 1));
+        sale.setId(33L);
+        MetalTransaction silverPurchase = new MetalTransaction(silver, MetalTransactionType.ADD,
+                MetalType.SILVER, new BigDecimal("500.000"),
+                new BigDecimal("60.0000"), new BigDecimal("30000.00"), LocalDate.of(2026, 1, 20));
+        silverPurchase.setId(34L);
+        when(metalTransactionRepository.findAll())
+                .thenReturn(List.of(sale, silverPurchase, topUp, backdated));
+
+        BalanceHistoryDto dto = service.getBalanceHistory();
+
+        // fiat currencies first (enum order), then the held metals gold, silver
+        assertThat(dto.currencies()).containsExactly("UAH", "XAU", "XAG");
+
+        // gold: movements across BOTH accounts aggregated, withdrawals subtracted,
+        // each step dated with the user-entered movement date
+        List<BalanceStepDto> goldSteps = dto.stepsByCurrency().get("XAU");
+        assertThat(goldSteps).hasSize(3);
+        assertThat(goldSteps.get(0).date()).isEqualTo(LocalDate.of(2026, 1, 5));
+        assertThat(goldSteps.get(0).balanceAfter()).isEqualByComparingTo("30.000");
+        assertThat(goldSteps.get(1).date()).isEqualTo(LocalDate.of(2026, 1, 12));
+        assertThat(goldSteps.get(1).balanceAfter()).isEqualByComparingTo("50.000");
+        assertThat(goldSteps.get(2).date()).isEqualTo(LocalDate.of(2026, 2, 1));
+        assertThat(goldSteps.get(2).balanceAfter()).isEqualByComparingTo("45.000");
+
+        List<BalanceStepDto> silverSteps = dto.stepsByCurrency().get("XAG");
+        assertThat(silverSteps).hasSize(1);
+        assertThat(silverSteps.get(0).balanceAfter()).isEqualByComparingTo("500.000");
+
+        // the money ledger is unaffected by the metal movements
+        assertThat(dto.stepsByCurrency().get("UAH")).hasSize(1);
+        assertThat(dto.stepsByCurrency().get("UAH").get(0).balanceAfter())
+                .isEqualByComparingTo("700.00");
+    }
+
+    @Test
+    @DisplayName("Metals without any movement are not listed in the switcher")
+    void metalsWithoutMovementsAreNotListed() {
+        when(transactionRepository.findAll()).thenReturn(List.of(
+                tx(wallet, TransactionType.DEPOSIT, "700.00", LocalDateTime.of(2026, 1, 10, 9, 0))));
+        when(metalTransactionRepository.findAll()).thenReturn(List.of());
+
+        BalanceHistoryDto dto = service.getBalanceHistory();
+
+        assertThat(dto.currencies()).containsExactly("UAH");
     }
 }
