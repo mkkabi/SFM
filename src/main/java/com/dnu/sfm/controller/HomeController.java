@@ -180,7 +180,7 @@ public class HomeController {
     @GetMapping({"/sample-data"})
     public String installSampleData(Model model) {
         DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, preciousMetalAccountService, transactionService, transferService);
-
+        dataInitializer.run();
 
         return "home";
     }

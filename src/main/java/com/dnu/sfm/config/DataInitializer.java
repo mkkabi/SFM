@@ -29,7 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Slf4j
-@Component
+//@Component
 //@Profile("!test")
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
