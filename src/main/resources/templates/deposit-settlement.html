@@ -15,20 +15,20 @@
       <h1 th:text="${settlement.accountName} + ' — ' + #{settlement.suffix}">Deposit Settlement</h1>
       <p th:text="#{settlement.overview(${settlement.accountId})}">Overview</p>
     </div>
-    <div class="btn-group">
-      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"
-         th:text="#{settlement.manageTopUp}">
-        Manage / Top Up
-      </a>
-      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"
-         th:text="#{settlement.ledgerHistory}">
-        Ledger History
-      </a>
-      <a th:href="@{/accounts}" class="btn btn-primary"
-         th:text="#{nav.accounts.all}">
-        All Accounts
-      </a>
-    </div>
+<!--    <div class="btn-group">-->
+<!--      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"-->
+<!--         th:text="#{settlement.manageTopUp}">-->
+<!--        Manage / Top Up-->
+<!--      </a>-->
+<!--      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"-->
+<!--         th:text="#{settlement.ledgerHistory}">-->
+<!--        Ledger History-->
+<!--      </a>-->
+<!--      <a th:href="@{/accounts}" class="btn btn-primary"-->
+<!--         th:text="#{nav.accounts.all}">-->
+<!--        All Accounts-->
+<!--      </a>-->
+<!--    </div>-->
   </div>
 
   <!-- Key Metrics Grid -->
@@ -309,7 +309,7 @@
 <script th:inline="javascript">
     window.PP_I18N = {
         locale: /*[[${#locale.toLanguageTag()}]]*/ 'en-US',
-        rateBadge: /*[[#{settlement.pp.rateBadge}]]*/ 'i = {0} p.a.',
+        rateBadge: /*[[#{settlement.pp.rateBadge}]]*/ 'i average = {0}',
         erosion: /*[[#{settlement.pp.erosion}]]*/ '{0} vs. nominal payout',
         yearShort: /*[[#{settlement.pp.yearShort}]]*/ 'y',
         dayShort: /*[[#{settlement.dayShort}]]*/ 'd',
