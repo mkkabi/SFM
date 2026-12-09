@@ -67,17 +67,24 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
 
         // Opening stock: registered as the first ADD movement, so the recorded
         // balance always reflects weight x purchase price per gram.
+        // 1. Validate opening stock before persisting anything
         BigDecimal initialWeight = accountDto.totalWeightGrams();
-        if (initialWeight != null && initialWeight.signum() > 0) {
-            if (accountDto.pricePerGram() == null || accountDto.pricePerGram().signum() <= 0) {
-                throw new IllegalArgumentException(
-                        "A price per gram is required when the account is created with an initial weight");
-            }
-            registerMovement(account, MetalTransactionType.ADD, accountDto.metalType(),
+        boolean hasOpeningStock = initialWeight != null && initialWeight.signum() > 0;
+        if (hasOpeningStock && (accountDto.pricePerGram() == null || accountDto.pricePerGram().signum() <= 0)) {
+            throw new IllegalArgumentException(
+                    "A price per gram is required when the account is created with an initial weight");
+        }
+
+        // 2. Persist the account first so it has a database ID
+        PreciousMetalAccount savedAccount = preciousMetalAccountRepository.save(account);
+
+        // 3. Register the opening ADD movement against the managed entity
+        if (hasOpeningStock) {
+            registerMovement(savedAccount, MetalTransactionType.ADD, accountDto.metalType(),
                     initialWeight, accountDto.pricePerGram(), accountDto.startDate());
         }
 
-        return preciousMetalAccountRepository.save(account);
+        return savedAccount;
     }
 
     // ------------------------------------------------------------------
