@@ -14,7 +14,7 @@ import java.time.format.DateTimeParseException;
  * Data Transfer Object representing one daily banking-metal price record returned
  * by the NBU exchange site API.
  * Target endpoint:
- * https://bank.gov.ua/NBU_Exchange/exchange_site?start=YYYYMMDD&amp;end=YYYYMMDD&amp;valcode=xau&amp;sort=exchangedate&amp;order=desc&amp;json
+ * <a href="https://bank.gov.ua/NBU_Exchange/exchange_site?start=YYYYMMDD&amp;end=YYYYMMDD&amp;valcode=xau&amp;sort=exchangedate&amp;order=desc&amp;json">...</a>
  * <p>
  * Banking metals are quoted with ISO 4217-style currency codes: XAU (gold),
  * XAG (silver), XPT (platinum) and XPD (palladium). The price is given in UAH
@@ -28,32 +28,32 @@ import java.time.format.DateTimeParseException;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record NbuMetalPriceRecordDto(
-        /** Official rate date, NBU format "dd.MM.yyyy" (e.g. "06.12.2026"). */
+        /* Official rate date, NBU format "dd.MM.yyyy" (e.g. "06.12.2026"). */
         @JsonProperty("exchangedate")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "dd.MM.yyyy")
         LocalDate exchangeDate,
 
-        /** NBU numeric code of the metal (959 gold, 961 silver, 962 platinum, 964 palladium). */
+        /* NBU numeric code of the metal (959 gold, 961 silver, 962 platinum, 964 palladium). */
         @JsonProperty("r030")
         Integer numericCode,
 
-        /** Metal symbol code (e.g. "XAU"). */
+        /* Metal symbol code (e.g. "XAU"). */
         @JsonProperty("cc")
         String valCode,
 
-        /** Ukrainian display name (e.g. "Золото"). */
+        /* Ukrainian display name (e.g. "Золото"). */
         @JsonProperty("txt")
         String nameUa,
 
-        /** English display name (e.g. "Gold"); absent in some legacy payloads. */
+        /* English display name (e.g. "Gold"); absent in some legacy payloads. */
         @JsonProperty("enname")
         String nameEn,
 
-        /** Quoted price in UAH for {@code units} units of the metal. */
+        /* Quoted price in UAH for {@code units} units of the metal. */
         @JsonProperty("rate")
         BigDecimal rate,
 
-        /**
+        /*
          * Number of metal units the {@code rate} refers to (1 in current payloads,
          * 10 in some legacy payloads). Never the denominator alone: use
          * {@link #effectiveRatePerUnit()}.
@@ -61,22 +61,22 @@ public record NbuMetalPriceRecordDto(
         @JsonProperty("units")
         Integer units,
 
-        /** Price in UAH per one unit (one troy ounce); absent in some legacy payloads. */
+        /* Price in UAH per one unit (one troy ounce); absent in some legacy payloads. */
         @JsonProperty("rate_per_unit")
         BigDecimal ratePerUnit,
 
-        /** NBU metal group indicator ("3" for banking metals). */
+        /* NBU metal group indicator ("3" for banking metals). */
         @JsonProperty("group")
         String group,
 
-        /**
+        /*
          * Date the price was calculated on, NBU format "dd.MM.yyyy". Kept as a raw
          * string because the field is an empty string in some legacy payloads.
          */
         @JsonProperty("calcdate")
         String calcDate,
 
-        /** Special rate flag; null for regular accounting prices. */
+        /* Special rate flag; null for regular accounting prices. */
         @JsonProperty("special")
         String special
 ) {

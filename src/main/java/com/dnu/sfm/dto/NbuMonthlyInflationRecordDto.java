@@ -9,7 +9,7 @@ import java.time.YearMonth;
 
 /**
  * Data Transfer Object representing a monthly inflation record returned by the NBU StatService API.
- * Target endpoint: https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=YYYYMM&json
+ * Target endpoint: <a href="https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=YYYYMM&json">...</a>
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record NbuMonthlyInflationRecordDto(

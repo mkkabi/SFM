@@ -57,8 +57,8 @@ public class WorldBankInflationChartServiceImpl implements WorldBankInflationCha
         for (int year = currentYear - numberOfYears; year <= currentYear - 1; year++) {
             wantedYears.add(year);
         }
-        int fromYear = wantedYears.get(0);
-        int toYear = wantedYears.get(wantedYears.size() - 1);
+        int fromYear = wantedYears.getFirst();
+        int toYear = wantedYears.getLast();
 
         // 1. Database first: collect every year that already has the stored EUR
         //    annual inflation row.

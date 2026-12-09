@@ -48,8 +48,8 @@ public record PreciousMetalAccountDto(
         BigDecimal totalWeightGrams,
 
         /**
-         * Optional purchase price per gram for the opening stock; required by
-         * the service when {@code totalWeightGrams} is greater than zero.
+          Optional purchase price per gram for the opening stock; required by
+          the service when {@code totalWeightGrams} is greater than zero.
          */
         @DecimalMin(value = "0.0001", message = "{v.metal.price.negative}")
         @Digits(integer = 15, fraction = 4, message = "{v.metal.price.precision}")

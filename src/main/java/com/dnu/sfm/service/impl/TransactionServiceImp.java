@@ -2,7 +2,6 @@ package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.TransactionDto;
 import com.dnu.sfm.model.Account;
-import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.Transaction;
 import com.dnu.sfm.model.TransactionType;
 import com.dnu.sfm.repository.TransactionRepository;

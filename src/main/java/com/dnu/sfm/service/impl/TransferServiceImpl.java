@@ -181,7 +181,7 @@ public class TransferServiceImpl implements TransferService {
                         : TransferHistoryEntryDto.TransferKind.ACCOUNT_TRANSFER;
 
         return new TransferHistoryEntryDto(
-                primary.getTransferRef(),
+                Objects.requireNonNull(primary).getTransferRef(),
                 kind,
                 primary.getTimestamp(),
                 from != null ? from.getId() : null,

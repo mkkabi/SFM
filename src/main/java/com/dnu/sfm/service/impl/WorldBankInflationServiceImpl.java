@@ -75,7 +75,7 @@ public class WorldBankInflationServiceImpl implements WorldBankInflationService 
             return 0;
         }
 
-        Integer inflationYear = entities.get(0).getInflationYear();
+        Integer inflationYear = entities.getFirst().getInflationYear();
 
         // One bulk load instead of a SELECT per row; last occurrence wins on the
         // (theoretically impossible) duplicate business keys already in the DB.

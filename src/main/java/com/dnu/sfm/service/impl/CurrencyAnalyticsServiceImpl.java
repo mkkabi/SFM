@@ -87,7 +87,7 @@ public class CurrencyAnalyticsServiceImpl implements CurrencyAnalyticsService {
         // close (principal + net interest). Without a payout leg (anomalous
         // ledger) or for active accounts the balance is used as before.
         BigDecimal actualPrincipal = closedWithPayout
-                ? payoutLegs.get(0).getAmount()
+                ? payoutLegs.getFirst().getAmount()
                 : account.getBalance();
 
         // 3. Fetch current exchange rates for valuation today

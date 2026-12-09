@@ -1,5 +1,7 @@
 package com.dnu.sfm.model;
 
+import lombok.Getter;
+
 /**
  * Banking metals published by the NBU exchange site API. Every metal is quoted
  * under its own ISO 4217-style symbol code with a dedicated numeric code:
@@ -13,6 +15,7 @@ package com.dnu.sfm.model;
  * one currency is blocked) is respected because every fetch requests exactly one
  * code over a bounded date window.
  */
+@Getter
 public enum NbuBankingMetal {
 
     GOLD("XAU", 959),
@@ -32,14 +35,6 @@ public enum NbuBankingMetal {
     NbuBankingMetal(String valCode, int numericCode) {
         this.valCode = valCode;
         this.numericCode = numericCode;
-    }
-
-    public String getValCode() {
-        return valCode;
-    }
-
-    public int getNumericCode() {
-        return numericCode;
     }
 
     /**
