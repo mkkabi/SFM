@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.help')}">
+  <title>Help - User Manual</title>
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+
+  <!-- ==================================================================== -->
+  <!-- ENGLISH user manual                                                   -->
+  <!-- ==================================================================== -->
+  <div th:if="${#locale.language != 'uk'}" lang="en">
+
+    <div class="row justify-content-center">
+      <div class="col-lg-10 col-md-11">
+
+        <!-- Page header -->
+        <div class="card card-custom mb-4">
+          <div class="card-body p-4 p-md-5">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-3 me-3">
+                <i class="bi bi-book fs-3"></i>
+              </div>
+              <div>
+                <h3 class="mb-1 fw-bold">SFM User Manual</h3>
+                <p class="text-muted mb-0">
+                  A guide to every section of the application: the Home dashboard, Accounts,
+                  Transfers and Inflation Charts.
+                </p>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <a href="#sec-version" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-git me-1"></i> Version control
+              </a>
+              <a href="#sec-home" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-speedometer2 me-1"></i> Home Page
+              </a>
+              <a href="#sec-accounts" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-wallet2 me-1"></i> Accounts
+              </a>
+              <a href="#sec-transfers" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-arrow-left-right me-1"></i> Transfers
+              </a>
+              <a href="#sec-inflation" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-graph-up-arrow me-1"></i> Inflation Charts
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- Version control                                                  -->
+        <!-- ================================================================ -->
+        <section id="sec-version" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-secondary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-git fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Version control</h5>
+            </div>
+            <p class="mb-0">
+              Version control is managed via Git, with the source code hosted in a remote GitHub
+              repository available on
+              <a href="https://github.com/mkkabi/SFM.git" class="text-decoration-none" target="_blank" rel="noopener">
+                https://github.com/mkkabi/SFM.git</a>.
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Home Page                                                        -->
+        <!-- ================================================================ -->
+        <section id="sec-home" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-speedometer2 fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Home Page</h5>
+            </div>
+
+            <h6 class="fw-bold text-primary mb-3">1. Main Analytics &amp; Projections (Left Column)</h6>
+
+            <!-- Balance History Chart -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-graph-up me-1 text-primary"></i> Balance History Chart (Hero Section)</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>What It Displays:</strong> A step-function chart depicting total net worth over time.
+                </li>
+                <li class="mb-1">
+                  <strong>Ledger Mechanics:</strong>
+                  <ul class="mb-1">
+                    <li>Only external inflows (deposits, credited deposit interest) and outflows (withdrawals)
+                      step the line up or down on the exact movement date.</li>
+                    <li>Internal transfers between your own accounts do not impact total net worth and are
+                      automatically excluded from the curve.</li>
+                  </ul>
+                </li>
+                <li class="mb-1">
+                  <strong>Currency Switcher:</strong> Use the currency buttons at the top right of the card to
+                  inspect holdings per currency (e.g., UAH, USD, EUR) or physical precious metal weight in
+                  grams (XAU, XAG).
+                </li>
+                <li class="mb-1">
+                  <strong>Empty State:</strong> If no transactions are recorded yet, a prompt invites you to
+                  make your first account deposit.
+                </li>
+              </ul>
+            </div>
+
+            <!-- Savings FV projection -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-piggy-bank me-1 text-primary"></i> Savings Future Value Projection (Purchasing Power)</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>Purpose:</strong> Calculates how inflation erodes the purchasing power of your savings
+                  over a multi-year horizon, using the compound discount model:
+                </li>
+              </ul>
+              <div class="text-center my-2 p-2 border rounded bg-light">
+                <span class="fs-5 font-monospace fw-semibold">FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup></span>
+              </div>
+              <ul class="mb-2">
+                <li class="mb-1"><code>FV</code> &mdash; Future purchasing power expressed in today's money.</li>
+                <li class="mb-1"><code>PV</code> &mdash; Present value / initial saved amount.</li>
+                <li class="mb-1"><code>r</code> &mdash; Estimated annual inflation derived from bootstrap historical distributions.</li>
+                <li class="mb-1"><code>n</code> &mdash; Time horizon in years.</li>
+              </ul>
+              <p class="fw-semibold mb-1 mt-3">Controls &amp; Inputs</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>Saved Amount Today (PV):</strong> Enter the principal amount. The field auto-suggests
+                  balances pulled from your active portfolio.
+                </li>
+                <li class="mb-1">
+                  <strong>Currency Selector:</strong> Choose between UAH, USD, or EUR to load localized bootstrap
+                  models.
+                </li>
+                <li class="mb-1">
+                  <strong>Time Horizon Slider (n):</strong> Drag from 1 to 30 years (defaults to 10 years).
+                </li>
+              </ul>
+              <p class="fw-semibold mb-1 mt-3">Output Scenarios &amp; Chart</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Pessimistic (Upper Inflation Bound):</strong> Higher inflation rate scenario
+                  <span class="badge text-bg-danger">red card</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Expected (Bootstrap Mean):</strong> Average historical projection
+                  <span class="badge text-bg-primary">blue card</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Optimistic (Lower Inflation Bound):</strong> Mild inflation scenario
+                  <span class="badge text-bg-success">green card</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Projection Chart:</strong> Compares the decay curves of all three scenarios side-by-side.
+                </li>
+                <li class="mb-1">
+                  <strong>Provenance Note:</strong> Displays the exact dataset and methodology behind the selected
+                  currency's inflation model.
+                </li>
+              </ul>
+            </div>
+
+            <h6 class="fw-bold text-primary mb-3 mt-4">2. Sidebar Rail (Right Column)</h6>
+
+            <!-- NBU rates -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-currency-exchange me-1 text-primary"></i> Official NBU Exchange Rates</p>
+              <ul class="mb-0">
+                <li class="mb-1">Displays the latest official foreign exchange rates published by the National Bank of Ukraine.</li>
+                <li class="mb-1">Primary featured currencies include USD, EUR, PLN, and GBP against the base currency (UAH).</li>
+                <li class="mb-0">Shows the effective publication date and official source attribution (bank.gov.ua).</li>
+              </ul>
+            </div>
+
+            <!-- NBU metals -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-gem me-1 text-primary"></i> NBU Precious Metal Prices</p>
+              <ul class="mb-2">
+                <li class="mb-1">Real-time official NBU accounting prices for banking metals:</li>
+              </ul>
+              <p class="mb-2">
+                <span class="badge text-bg-warning">Gold (XAU)</span>
+                <span class="badge text-bg-light text-dark border">Silver (XAG)</span>
+                <span class="badge text-bg-secondary">Platinum (XPT)</span>
+                <span class="badge text-bg-dark">Palladium (XPD)</span>
+              </p>
+              <ul class="mb-0">
+                <li class="mb-0">Displays values per troy ounce and the estimated rate per gram in UAH.</li>
+              </ul>
+            </div>
+
+            <!-- Total balance -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-wallet-fill me-1 text-primary"></i> Total Balance (All Accounts)</p>
+              <ul class="mb-0">
+                <li class="mb-1">Aggregates all registered holdings (cash accounts, deposits, and banking metal valuations) into a unified portfolio balance.</li>
+                <li class="mb-1">Converts foreign currency balances and physical metals into equivalent UAH using the current official NBU rates.</li>
+                <li class="mb-1">Displays cross-currency equivalents (e.g., total portfolio value expressed in USD, EUR, and UAH).</li>
+                <li class="mb-0">Highlights total metals valuation separately when metal accounts exist.</li>
+              </ul>
+            </div>
+
+            <!-- Balances by currency -->
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-pie-chart me-1 text-primary"></i> Balances by Currency &amp; Metal Holdings</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Balances by Currency:</strong> Itemized summary of liquid funds grouped by currency code,
+                  including current nominal balance and converted UAH equivalent.
+                </li>
+                <li class="mb-1">
+                  <strong>Metal Holdings:</strong> Itemized breakdown of physical precious metals across all
+                  accounts, detailing:
+                  <ul class="mb-0">
+                    <li>Total weight held in grams (<code>g</code>).</li>
+                    <li>Total estimated value in UAH based on today's NBU price per gram.</li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Accounts                                                         -->
+        <!-- ================================================================ -->
+        <section id="sec-accounts" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-wallet2 fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Accounts Section</h5>
+            </div>
+
+            <p>
+              The Accounts parent menu provides comprehensive tracking, maintenance, and analytics across all
+              personal financial holdings: physical cash/bank wallets, fixed-term bank deposits, and precious
+              metals (gold and silver).
+            </p>
+
+            <!-- Navigation overview -->
+            <p class="fw-semibold mb-2 mt-3"><i class="bi bi-signpost-2 me-1 text-primary"></i> Navigation Overview</p>
+            <p class="text-muted small mb-2">Access the Accounts features using the top navigation bar dropdown labeled <strong>Accounts</strong>:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/accounts}" class="fw-semibold text-decoration-none">All Accounts</a>
+                <code class="ms-1">/accounts</code> &mdash; Central register of all active, frozen, or closed accounts with quick-action links.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/cash-accounts/new}" class="fw-semibold text-decoration-none">Add Cash Account</a>
+                <code class="ms-1">/cash-accounts/new</code> &mdash; Set up standard bank accounts or physical cash balances.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/deposit-accounts/new}" class="fw-semibold text-decoration-none">Add Deposit Account</a>
+                <code class="ms-1">/deposit-accounts/new</code> &mdash; Open term deposits with interest rates, tax calculations, and maturity tracking.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/precious-metal-accounts/new}" class="fw-semibold text-decoration-none">Add Precious Metal Account</a>
+                <code class="ms-1">/precious-metal-accounts/new</code> &mdash; Open accounts for physical gold or silver holdings tracked by weight in grams.
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/precious-metal-accounts/add-metal}" class="fw-semibold text-decoration-none">Add / Withdraw Metal</a>
+                <code class="ms-1">/precious-metal-accounts/add-metal</code> &mdash; Register additions or liquidations of precious metals across specific or automatically detected metal accounts.
+              </li>
+            </ul>
+
+            <!-- 1. All accounts -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. All Accounts <code class="fs-6 fw-normal">/accounts</code></h6>
+            <p>The All Accounts view is the portfolio inventory where all holding accounts are centralized.</p>
+            <p class="fw-semibold mb-2">Summary &amp; Table Columns</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Name:</strong> The user-defined identifier of the account.</li>
+              <li class="mb-1"><strong>Opened:</strong> The original opening start date.</li>
+              <li class="mb-1">
+                <strong>Type:</strong> Visual badge designating holding category:
+                <p class="mb-1 mt-1">
+                  <span class="badge text-bg-info">Deposit</span>
+                  <span class="badge text-bg-warning">Gold</span>
+                  <span class="badge text-bg-light text-dark border">Silver</span>
+                  <span class="badge text-bg-light text-dark border">Cash / Bank</span>
+                </p>
+              </li>
+              <li class="mb-1">
+                <strong>Balance:</strong> The liquid balance or stock held:
+                <ul class="mb-1">
+                  <li>Standard Accounts: Displayed as formatted currency (e.g., 1,000.00 USD).</li>
+                  <li>Precious Metal Accounts: Shows physical weight in grams alongside the ledger currency valuation (e.g., 50.000 g &middot; 3,250.00 USD).</li>
+                </ul>
+              </li>
+              <li class="mb-1"><strong>Status:</strong> Current operational state (Active, Frozen, or Closed).</li>
+              <li class="mb-1">
+                <strong>Actions:</strong> Interactive quick-links per row:
+                <ul class="mb-0">
+                  <li><strong>Settlement &amp; Tax</strong> (Deposit accounts only): Direct link to <code>/deposit-accounts/{id}/settlement</code> to review accrued interest and term breakdowns.</li>
+                  <li><strong>Manage Account</strong> (Gear icon): Routes to the dedicated update form (<code>/cash-accounts/{id}/update</code>, <code>/deposit-accounts/{id}/update</code>, or <code>/precious-metal-accounts/{id}/update</code>).</li>
+                  <li><strong>Currency Analysis</strong> (Chart icon): Provides exchange comparison and hypothetical outcomes for other available currencies (<code>/accounts/{id}/analytics/currency-comparison</code>).</li>
+                  <li><strong>Transaction History</strong> (Clock icon): Complete ledger statement (<code>/accounts/{id}/transactions</code> or <code>/precious-metal-accounts/{id}/transactions</code>).</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 2. Add cash -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Add Cash Account <code class="fs-6 fw-normal">/cash-accounts/new</code></h6>
+            <p>Used to register everyday checking, savings, or physical cash holdings.</p>
+            <p class="fw-semibold mb-2">Input Fields</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Account Name</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Descriptive title (2&ndash;100 characters; e.g., Main Wallet, Emergency Checking).</li>
+              <li class="mb-1"><strong>Currency</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Select base currency (USD, EUR, or UAH).</li>
+              <li class="mb-1"><strong>Opening Balance</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Initial amount available upon opening (minimum 0.00).</li>
+              <li class="mb-1"><strong>Status</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Default is ACTIVE. Can be preset to FROZEN or CLOSED.</li>
+              <li class="mb-0"><strong>Start Date</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Account opening date (must be current or in the past).</li>
+            </ul>
+
+            <!-- 3. Add deposit -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Add Deposit Account <code class="fs-6 fw-normal">/deposit-accounts/new</code></h6>
+            <p>Enables term deposit tracking, automatically computing maturity timelines, gross interest, and tax obligations.</p>
+            <p class="fw-semibold mb-2">Input Fields</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Account Name</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Deposit label (e.g., 12M Fixed Term, High-Yield Savings).</li>
+              <li class="mb-1"><strong>Currency</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Denomination currency (USD, EUR, UAH).</li>
+              <li class="mb-1"><strong>Initial Deposit</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Initial principal locked into the term deposit.</li>
+              <li class="mb-1"><strong>Interest Rate (% per year)</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Annual percentage rate (e.g., 5.50 p.a.).</li>
+              <li class="mb-1"><strong>Tax on Interest (%)</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Withholding tax rate applied to gross earnings (e.g., 5.00% or 19.50%).</li>
+              <li class="mb-1"><strong>Start Date</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Contract opening date.</li>
+              <li class="mb-0">
+                <strong>Term (months)</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Investment period in months (1&ndash;600 months).
+                The system dynamically previews and calculates the Maturity Date from Start Date + Term.
+              </li>
+            </ul>
+
+            <!-- 4. Add metal account -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Add Precious Metal Account <code class="fs-6 fw-normal">/precious-metal-accounts/new</code></h6>
+            <p>Manages physical precious metals measured by weight in grams rather than standard cash balances.</p>
+            <p class="fw-semibold mb-2">Input Fields</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Account Name</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Vault or account identifier (e.g., Gold Bullion Vault).</li>
+              <li class="mb-1"><strong>Metal Type</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Select either GOLD or SILVER (each metal is tracked in dedicated accounts).</li>
+              <li class="mb-1"><strong>Currency</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Valuation and transaction currency (USD, EUR, UAH) in which purchase price per gram is denominated.</li>
+              <li class="mb-1"><strong>Initial Weight (g)</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Initial physical weight in grams (supports up to 3 decimal places).</li>
+              <li class="mb-1">
+                <strong>Purchase Price per Gram</strong> &mdash; Valuation cost per gram (supports up to 4 decimal places).
+                <em>Note:</em> If initial weight is greater than zero, a purchase price per gram is mandatory to initialize the ledger.
+              </li>
+              <li class="mb-1"><strong>Status</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Initial operating status (ACTIVE, FROZEN, CLOSED).</li>
+              <li class="mb-0"><strong>Start Date</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Record date of acquisition (cannot be a future date).</li>
+            </ul>
+
+            <!-- 5. Add/withdraw metal -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Add / Withdraw Metal <code class="fs-6 fw-normal">/precious-metal-accounts/add-metal</code></h6>
+            <p>A dedicated operations portal to adjust precious metal stocks across accounts without navigating account menus manually.</p>
+            <p class="fw-semibold mb-2">Input Fields &amp; Mechanics</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Operation:</strong> Select <em>Add metal</em> (buy/deposit) or <em>Withdraw metal</em> (sell/liquidate).</li>
+              <li class="mb-1"><strong>Metal:</strong> Specify GOLD or SILVER.</li>
+              <li class="mb-1">
+                <strong>Account:</strong>
+                <ul class="mb-1">
+                  <li>Leave set to <em>Automatic</em>: If you maintain only one account for the chosen metal, the system automatically routes the transaction to that account.</li>
+                  <li>Select an explicit account from the dropdown if multiple accounts exist for the same metal.</li>
+                </ul>
+              </li>
+              <li class="mb-1"><strong>Weight (g):</strong> Physical quantity moved in grams.</li>
+              <li class="mb-1"><strong>Price per Gram:</strong> Valuation per gram in the currency of the selected target account.</li>
+              <li class="mb-1"><strong>Date:</strong> Date of physical transaction (past dates permitted).</li>
+              <li class="mb-0">
+                <strong>Validation Guard:</strong> For withdrawals, the system validates that requested weight does
+                not exceed currently held stock, rejecting transactions if balances are insufficient.
+              </li>
+            </ul>
+
+            <!-- Management table -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Account Management &amp; Maintenance</h6>
+            <p>Every account can be updated through its individual Manage view (<code>/update</code>):</p>
+            <div class="table-responsive mb-3">
+              <table class="table table-striped table-hover align-middle">
+                <thead>
+                <tr>
+                  <th style="width: 25%">Account Type</th>
+                  <th style="width: 35%">Management Capabilities</th>
+                  <th style="width: 40%">Key Operational Rules</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td>
+                    <strong>Cash Account</strong><br>
+                    <code class="small">/cash-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Execute manual Deposit (add funds) or Withdraw (remove funds).</li>
+                      <li>Update account status (ACTIVE, FROZEN, CLOSED).</li>
+                    </ul>
+                  </td>
+                  <td>Transactions are strictly disabled unless the account is in ACTIVE status.</td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Deposit Account</strong><br>
+                    <code class="small">/deposit-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Top-up / Add Funds: Deposit additional money mid-term.</li>
+                      <li>Close &amp; Withdraw: Finalize term deposit at maturity.</li>
+                    </ul>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Adding funds is only allowed before maturity.</li>
+                      <li>Once the maturity date is reached, deposits lock against new inflows. You can close the account and transfer the full payout (Principal + Net Interest after tax) into an active cash account in the same currency.</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Metal Account</strong><br>
+                    <code class="small">/precious-metal-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Register per-account Add or Withdraw movements.</li>
+                      <li>Modify account status.</li>
+                    </ul>
+                  </td>
+                  <td>Updates keep physical weight (grams) and currency book valuation synchronized.</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Statement & ledger views -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Statement &amp; Ledger Views</h6>
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-clock-history me-1 text-primary"></i> Transaction History <code class="fs-6 fw-normal">/accounts/{id}/transactions</code></p>
+              <ul class="mb-0">
+                <li class="mb-1">Displays an interactive Balance History Chart depicting account valuation steps over time.</li>
+                <li class="mb-0">
+                  Line items detail Date/Timestamp, Transaction Type (DEPOSIT, WITHDRAWAL, TRANSFER IN (CREDIT),
+                  TRANSFER OUT (DEBIT), INTEREST EARNED), Net Amount, Balance After, and simultaneous
+                  multi-currency equivalent values (Equiv. UAH, Equiv. USD, Equiv. EUR).
+                </li>
+              </ul>
+            </div>
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-gem me-1 text-primary"></i> Metal Transaction History <code class="fs-6 fw-normal">/precious-metal-accounts/{id}/transactions</code></p>
+              <ul class="mb-0">
+                <li class="mb-1">Features a Metal Holdings History Chart tracking physical grams over time.</li>
+                <li class="mb-0">
+                  Table columns list Date, Type (ADDED / WITHDRAWN), Metal, Weight moved (<code>g</code>),
+                  Price per Gram, Total Value, and System Recorded Timestamp.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Transfers                                                        -->
+        <!-- ================================================================ -->
+        <section id="sec-transfers" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-arrow-left-right fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Transfers Section</h5>
+            </div>
+
+            <p>
+              The Transfers parent menu enables moving money internally between your personal accounts, enforcing
+              atomic transaction tracking and maintaining an audit log of every fund movement and deposit close payout.
+            </p>
+
+            <!-- Navigation overview -->
+            <p class="fw-semibold mb-2 mt-3"><i class="bi bi-signpost-2 me-1 text-primary"></i> Navigation Overview</p>
+            <p class="text-muted small mb-2">Access the transfer features through the top navigation bar dropdown labeled <strong>Transfers</strong>:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/transfers/new}" class="fw-semibold text-decoration-none">Transfer Funds</a>
+                <code class="ms-1">/transfers/new</code> &mdash; Dedicated form for initiating cross-account money transfers.
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/transfers/history}" class="fw-semibold text-decoration-none">Transfer History</a>
+                <code class="ms-1">/transfers/history</code> &mdash; Central log tracking every fund movement across your portfolio, newest first.
+              </li>
+            </ul>
+
+            <!-- Core rules -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Core Transfer Rules &amp; Business Constraints</h6>
+            <p class="small text-muted mb-2">Every transfer in the application complies with the following operational constraints:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Source Account Eligibility (Cash Only):</strong> Funds can originate only from active cash
+                accounts. Deposit accounts are locked contracts and cannot initiate manual transfers.
+              </li>
+              <li class="mb-1">
+                <strong>Target Account Eligibility:</strong> You can transfer funds into another active Cash Account
+                or top up an active Deposit Account.
+              </li>
+              <li class="mb-1">
+                <strong>Currency Matching:</strong> Both source and target accounts must share the exact same currency
+                (e.g., USD to USD, UAH to UAH, EUR to EUR). Cross-currency conversions are not allowed.
+              </li>
+              <li class="mb-1">
+                <strong>Account Status Requirement:</strong> Both sending and receiving accounts must have an ACTIVE
+                status. Accounts that are FROZEN or CLOSED cannot send or receive transfers.
+              </li>
+              <li class="mb-1"><strong>Distinct Accounts:</strong> The source and target accounts must be different.</li>
+              <li class="mb-1">
+                <strong>Sufficient Balance:</strong> The transfer amount cannot exceed the available balance of the
+                source account.
+              </li>
+              <li class="mb-1">
+                <strong>Deposit Maturity Check:</strong> Transfers into a deposit account are treated as additional
+                deposits. If the target deposit account has reached or passed its maturity date, it will no longer
+                accept incoming transfers.
+              </li>
+              <li class="mb-1">
+                <strong>Double-Entry Ledger Effect:</strong> Every transfer creates two atomic transactions:
+                <ul class="mb-1">
+                  <li>A DEBIT (money out) entry on the source account.</li>
+                  <li>A CREDIT (money in) entry on the target account.</li>
+                  <li>Both legs are tied to a unique tracking reference (e.g., <code>TRF-3F9A2C1B8D4E</code>).</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Total Portfolio Net Worth Impact:</strong> Internal transfers do not alter your total net
+                worth; they move funds within the portfolio. Consequently, internal transfers appear in
+                account-specific history views but are omitted from the aggregate step chart on the Home screen.
+              </li>
+            </ul>
+
+            <!-- 1. Transfer funds -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Transfer Funds <code class="fs-6 fw-normal">/transfers/new</code></h6>
+            <p>Use this form to initiate a movement between accounts.</p>
+            <p class="fw-semibold mb-2">Form Fields</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>From Account (source)</strong> <span class="badge text-bg-secondary">Required</span> &mdash;
+                Dropdown displaying all ACTIVE cash accounts, displaying their current balance and currency
+                (e.g., Wallet (USD) - balance 100.00 USD).
+              </li>
+              <li class="mb-1">
+                <strong>To Account (target)</strong> <span class="badge text-bg-secondary">Required</span> &mdash;
+                Dropdown displaying all ACTIVE destination accounts (both cash and deposits), marked with tags like
+                <span class="badge text-bg-light text-dark border">[Cash]</span> or
+                <span class="badge text-bg-light text-dark border">[Deposit]</span>.
+              </li>
+              <li class="mb-0">
+                <strong>Amount</strong> <span class="badge text-bg-secondary">Required</span> &mdash;
+                The monetary value to move. Must be greater than zero, formatted to at most two decimal places
+                (0.01 minimum).
+              </li>
+            </ul>
+
+            <p class="fw-semibold mb-2">How to Execute a Transfer</p>
+            <ol class="mb-3">
+              <li class="mb-1">Open <strong>Transfers &rarr; Transfer Funds</strong> from the top menu.</li>
+              <li class="mb-1">Choose an active cash account under <em>From Account (source)</em>.</li>
+              <li class="mb-1">Choose an active recipient account sharing the same currency under <em>To Account (target)</em>.</li>
+              <li class="mb-1">Enter the transfer Amount (ensuring it is &le; the source account balance).</li>
+              <li class="mb-1">Click <strong>Transfer Funds</strong>.</li>
+              <li class="mb-0">
+                Upon completion, the system redirects to All Accounts (<code>/accounts</code>) with a green
+                confirmation banner stating the moved amount, currencies, source, destination, and the generated
+                transfer reference.
+              </li>
+            </ol>
+
+            <!-- 2. Transfer history -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Transfer History <code class="fs-6 fw-normal">/transfers/history</code></h6>
+            <p>
+              The Transfer History table provides a unified ledger showing every cross-account movement in
+              chronological order, with the newest entries listed first.
+            </p>
+            <p class="fw-semibold mb-2">Table Structure</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Date &amp; Time:</strong> Timestamp when the transfer was processed (formatted as <code>yyyy-MM-dd HH:mm</code>).</li>
+              <li class="mb-1"><strong>Reference:</strong> Unique identifier shared by both legs of the movement (e.g., <code>TRF-3F9A2C1B8D4E</code>).</li>
+              <li class="mb-1"><strong>From:</strong> Source account name and an account type badge (Cash or Deposit).</li>
+              <li class="mb-1"><strong>To:</strong> Target account name and an account type badge (Cash or Deposit).</li>
+              <li class="mb-1"><strong>Amount:</strong> Moved amount formatted with two decimals and currency label (e.g., 250.00 USD).</li>
+              <li class="mb-1">
+                <strong>Type:</strong> Badge categorizing the origin kind of movement:
+                <ul class="mb-1">
+                  <li>
+                    <span class="badge text-bg-primary">Transfer</span> &mdash; Regular manual user transfer between
+                    cash accounts or cash to deposit.
+                  </li>
+                  <li>
+                    <span class="badge text-bg-warning">Deposit close</span> &mdash; Automatic payout transfer
+                    executed when a matured deposit account was closed and paid out into a cash account.
+                  </li>
+                </ul>
+              </li>
+            </ul>
+
+            <p class="fw-semibold mb-2">Quick Actions</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>New Transfer Button:</strong> Located at the top-right above the table to quickly navigate
+                to the transfer form.
+              </li>
+              <li class="mb-0">
+                <strong>Empty State:</strong> If no transfers have been made yet, an empty state card offers an
+                action button labeled <em>Make a Transfer</em>.
+              </li>
+            </ul>
+
+            <!-- Errors table -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Common Errors &amp; Resolutions</h6>
+            <div class="table-responsive">
+              <table class="table table-striped table-hover align-middle">
+                <thead>
+                <tr>
+                  <th style="width: 40%">Error Alert Message</th>
+                  <th style="width: 25%">Root Cause</th>
+                  <th style="width: 35%">Solution</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td>Cannot transfer funds to the same account: source and target must be different.</td>
+                  <td>The selected source and target accounts are identical.</td>
+                  <td>Select two distinct accounts.</td>
+                </tr>
+                <tr>
+                  <td>Currency mismatch: cannot transfer from 'X' to 'Y'...</td>
+                  <td>The chosen accounts are denominated in different currencies (e.g., USD to EUR).</td>
+                  <td>Ensure both accounts have the exact same currency code.</td>
+                </tr>
+                <tr>
+                  <td>Insufficient funds: balance of 'X' is...</td>
+                  <td>The entered amount exceeds the source account's available balance.</td>
+                  <td>Enter an amount equal to or less than the source balance.</td>
+                </tr>
+                <tr>
+                  <td>Deposit account 'X' reached its maturity date... and no longer accepts funds.</td>
+                  <td>The destination deposit has passed its term end date.</td>
+                  <td>Close the matured deposit from <code>/deposit-accounts/{id}/update</code> and open a new deposit account if needed.</td>
+                </tr>
+                <tr>
+                  <td>Source account 'X' is FROZEN/CLOSED...</td>
+                  <td>The selected source or target account is not active.</td>
+                  <td>Activate the account in its management settings before initiating a transfer.</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Inflation charts                                                 -->
+        <!-- ================================================================ -->
+        <section id="sec-inflation" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-graph-up-arrow fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Inflation Charts Section</h5>
+            </div>
+
+            <p>
+              The Inflation Charts section provides historical, interactive scatter plot visualizations and
+              statistical analytics for annual Consumer Price Index (CPI) metrics across key tracked global
+              economies. It utilizes an automated database-first caching architecture: stored records are plotted
+              instantly from your local database, and any missing calendar years are fetched on-the-fly from the
+              respective remote provider API and cached for future requests.
+            </p>
+
+            <!-- 1. Navigation -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Navigation &amp; Overview</h6>
+            <p class="text-muted small mb-2">Access the visual charts via the top navigation bar under the <strong>Inflation Charts</strong> menu:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/inflation/nbu/annual-chart}" class="fw-semibold text-decoration-none">NBU Annual Chart</a>
+                <code class="ms-1">/inflation/nbu/annual-chart</code> &mdash; National annual CPI scatter plot for Ukraine (UAH).
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/inflation/worldbank/annual-chart}" class="fw-semibold text-decoration-none">World Bank Annual Chart</a>
+                <code class="ms-1">/inflation/worldbank/annual-chart</code> &mdash; Annual CPI scatter plot for the Euro Area (EUR).
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/inflation/statbureau/annual-chart}" class="fw-semibold text-decoration-none">StatBureau Annual Chart</a>
+                <code class="ms-1">/inflation/statbureau/annual-chart</code> &mdash; Annual CPI scatter plot for the United States (USD).
+              </li>
+            </ul>
+
+            <!-- 2. Controls -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Chart Controls &amp; Data Mechanics</h6>
+            <p class="small text-muted mb-2">Each chart page includes unified controls and shared mechanics:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Time Range Selector (years):</strong> Select between 2, 5, 10, 15, or 20 years (defaults to
+                5 years). Passing invalid range values produces a graceful validation warning rather than an
+                application failure.
+              </li>
+              <li class="mb-1">
+                <strong>Analysis Window:</strong> Plots completed calendar years only. The active running year is
+                deliberately excluded because annual Dec-to-Dec index rates are only finalized after the year closes.
+              </li>
+              <li class="mb-1">
+                <strong>Data Origin Indicators:</strong> Hovering over points or inspecting the data table clearly
+                distinguishes:
+                <ul class="mb-1">
+                  <li><strong>Local Database</strong> (<code>database</code>): Data loaded directly from local persistence without network latency.</li>
+                  <li><strong>Fetched from API</strong> (<code>api</code>): Missing years retrieved live during the request and committed to local storage.</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Feedback Banners:</strong>
+                <ul class="mb-0">
+                  <li><strong>API Retrieval Alert:</strong> Displays which years were missing locally and fetched during the current view.</li>
+                  <li><strong>Delay / Unavailability Alert:</strong> Notifies you if specific years have not yet been published by the provider (e.g., World Bank reporting lag).</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 3. Severity bands -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Color Severity Bands &amp; Summary Statistics</h6>
+            <p>
+              Every chart automatically categorizes annual rates into standardized severity tiers and computes
+              descriptive metrics directly beneath the visualization.
+            </p>
+            <p class="fw-semibold mb-2">Severity Color Bands</p>
+            <ul class="mb-3">
+              <li class="mb-1"><span class="badge text-bg-success">&lt; 5%</span> &mdash; Low/target inflation.</li>
+              <li class="mb-1"><span class="badge text-bg-warning">5% &ndash; 10%</span> &mdash; Moderate inflation.</li>
+              <li class="mb-1"><span class="badge" style="background-color:#fd7e14">10% &ndash; 20%</span> &mdash; Elevated inflation.</li>
+              <li class="mb-1"><span class="badge text-bg-danger">&ge; 20%</span> &mdash; Severe / high inflation.</li>
+            </ul>
+            <p class="fw-semibold mb-2">Summary Metric Cards</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Average:</strong> Mean annual inflation rate across all plotted years.</li>
+              <li class="mb-1"><strong>Highest:</strong> Peak annual inflation rate and its corresponding calendar year.</li>
+              <li class="mb-1"><strong>Lowest:</strong> Minimum annual inflation rate and its corresponding calendar year.</li>
+              <li class="mb-0"><strong>Latest:</strong> Most recent completed year's inflation rate.</li>
+            </ul>
+
+            <!-- 4. Providers -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Economy &amp; Provider Specifications</h6>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2">NBU Annual Inflation Chart (Ukraine &mdash; UAH)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Route:</strong> <code>/inflation/nbu/annual-chart</code></li>
+                <li class="mb-1"><strong>Data Source:</strong> National Bank of Ukraine StatService API (<code>prices_price_cpi_</code>).</li>
+                <li class="mb-1"><strong>Tracked Series:</strong> Headline National Annual Consumer Price Index (Year-over-Year, code <code>DTPY_</code>, commodity group Total).</li>
+                <li class="mb-0"><strong>Coverage Horizon:</strong> National annual CPI series begins in 2007; API queries are bounded to prevent querying pre-2007 dates.</li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2">World Bank Annual Inflation Chart (Euro Area &mdash; EUR)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Route:</strong> <code>/inflation/worldbank/annual-chart</code></li>
+                <li class="mb-1"><strong>Data Source:</strong> World Bank Open Data API v2.</li>
+                <li class="mb-1"><strong>Tracked Series:</strong> Indicator <code>FP.CPI.TOTL.ZG</code> (Inflation, consumer prices (annual %)) for economy code <code>XC</code> (Euro Area).</li>
+                <li class="mb-0"><strong>Publishing Note:</strong> The World Bank publishes annual aggregate indexes with a reporting lag; if the latest completed year is not yet indexed, the chart plots the remaining available years.</li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2">StatBureau Annual Inflation Chart (United States &mdash; USD)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Route:</strong> <code>/inflation/statbureau/annual-chart</code></li>
+                <li class="mb-1"><strong>Data Source:</strong> StatBureau.org annual API.</li>
+                <li class="mb-1"><strong>Tracked Series:</strong> US Headline Annual CPI (calendar year, December-to-December).</li>
+                <li class="mb-0">
+                  <strong>Failover Logic:</strong> Fetches directly via the <code>calculate-inflation-rate-json</code>
+                  endpoint; if unreachable, mathematically compounds monthly MoM rates
+                  (1&nbsp;+&nbsp;r<sub>1</sub>)(1&nbsp;+&nbsp;r<sub>2</sub>)&hellip;(1&nbsp;+&nbsp;r<sub>12</sub>)&nbsp;&minus;&nbsp;1.
+                </li>
+              </ul>
+            </div>
+
+            <!-- 5. Plotted data table -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Plotted Data Table</h6>
+            <p class="small text-muted mb-2">Located at the base of every chart view, the Plotted Data table details every plotted point:</p>
+            <ul class="mb-0">
+              <li class="mb-1"><strong>Year:</strong> The calendar year of measurement.</li>
+              <li class="mb-1">
+                <strong>Annual Inflation:</strong> The recorded percentage change, styled dynamically by polarity
+                (red for price increases, green for decreases).
+              </li>
+              <li class="mb-0">
+                <strong>Source:</strong> Visual badge showing whether the point was served from the
+                <span class="badge text-bg-light text-dark border">Local database</span> or
+                <span class="badge text-bg-secondary">Fetched from API</span>.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- UKRAINIAN user manual (українська версія)                              -->
+  <!-- ==================================================================== -->
+  <div th:if="${#locale.language == 'uk'}" lang="uk">
+
+    <div class="row justify-content-center">
+      <div class="col-lg-10 col-md-11">
+
+        <!-- Page header -->
+        <div class="card card-custom mb-4">
+          <div class="card-body p-4 p-md-5">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-3 me-3">
+                <i class="bi bi-book fs-3"></i>
+              </div>
+              <div>
+                <h3 class="mb-1 fw-bold">Керівництво користувача SFM</h3>
+                <p class="text-muted mb-0">
+                  Довідник з усіх розділів застосунку: головна панель, Рахунки,
+                  Перекази та Графіки інфляції.
+                </p>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <a href="#sec-version-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-git me-1"></i> Контроль версій
+              </a>
+              <a href="#sec-home-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-speedometer2 me-1"></i> Головна сторінка
+              </a>
+              <a href="#sec-accounts-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-wallet2 me-1"></i> Рахунки
+              </a>
+              <a href="#sec-transfers-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-arrow-left-right me-1"></i> Перекази
+              </a>
+              <a href="#sec-inflation-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-graph-up-arrow me-1"></i> Графіки інфляції
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- Контроль версій                                                  -->
+        <!-- ================================================================ -->
+        <section id="sec-version-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-secondary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-git fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Контроль версій</h5>
+            </div>
+            <p class="mb-0">
+              Керування версіями здійснюється через Git; вихідний код розміщено у віддаленому
+              репозиторії GitHub за адресою
+              <a href="https://github.com/mkkabi/SFM.git" class="text-decoration-none" target="_blank" rel="noopener">
+                https://github.com/mkkabi/SFM.git</a>.
+            </p>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Головна сторінка                                                 -->
+        <!-- ================================================================ -->
+        <section id="sec-home-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-speedometer2 fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Головна сторінка</h5>
+            </div>
+
+            <h6 class="fw-bold text-primary mb-3">1. Основна аналітика та прогнози (ліва колонка)</h6>
+
+            <!-- Графік історії балансу -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-graph-up me-1 text-primary"></i> Графік історії балансу (основний блок)</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>Що відображає:</strong> східчастий графік, що показує загальний статок у часі.
+                </li>
+                <li class="mb-1">
+                  <strong>Механіка книги обліку:</strong>
+                  <ul class="mb-1">
+                    <li>Лінію вгору або вниз на точну дату руху зсувають лише зовнішні надходження
+                      (поповнення, нараховані відсотки за депозитом) та списання (зняття коштів).</li>
+                    <li>Внутрішні перекази між власними рахунками не впливають на загальний статок
+                      і автоматично виключаються з кривої.</li>
+                  </ul>
+                </li>
+                <li class="mb-1">
+                  <strong>Перемикач валют:</strong> використовуйте кнопки валют у верхньому правому куті картки,
+                  щоб переглянути заощадження за валютами (наприклад, грн, USD, EUR) або фізичну вагу
+                  дорогоцінних металів у грамах (XAU, XAG).
+                </li>
+                <li class="mb-1">
+                  <strong>Порожній стан:</strong> якщо транзакцій ще немає, застосунок запропонує зробити
+                  перше поповнення рахунку.
+                </li>
+              </ul>
+            </div>
+
+            <!-- Проєкція майбутньої вартості -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-piggy-bank me-1 text-primary"></i> Проєкція майбутньої вартості заощаджень (купівельна спроможність)</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>Призначення:</strong> розраховує, як інфляція зменшує купівельну спроможність
+                  ваших заощаджень протягом кількох років, використовуючи модель складного дисконтування:
+                </li>
+              </ul>
+              <div class="text-center my-2 p-2 border rounded bg-light">
+                <span class="fs-5 font-monospace fw-semibold">FV&nbsp;=&nbsp;PV&nbsp;/&nbsp;(1&nbsp;+&nbsp;r)<sup>n</sup></span>
+              </div>
+              <ul class="mb-2">
+                <li class="mb-1"><code>FV</code> &mdash; майбутня купівельна спроможність у грошах сьогоднішнього дня.</li>
+                <li class="mb-1"><code>PV</code> &mdash; поточна вартість / початкова заощаджена сума.</li>
+                <li class="mb-1"><code>r</code> &mdash; оцінена річна інфляція, отримана з бутстрап-розподілів історичних даних.</li>
+                <li class="mb-1"><code>n</code> &mdash; часовий горизонт у роках.</li>
+              </ul>
+              <p class="fw-semibold mb-1 mt-3">Керування та введення даних</p>
+              <ul class="mb-2">
+                <li class="mb-1">
+                  <strong>Заощаджена сума сьогодні (PV):</strong> введіть основну суму. Поле автоматично
+                  підставляє баланси з вашого активного портфеля.
+                </li>
+                <li class="mb-1">
+                  <strong>Вибір валюти:</strong> оберіть UAH (грн), USD або EUR, щоб завантажити
+                  відповідні локалізовані бутстрап-моделі.
+                </li>
+                <li class="mb-1">
+                  <strong>Повзунок горизонту (n):</strong> перетягуйте від 1 до 30 років (типово 10 років).
+                </li>
+              </ul>
+              <p class="fw-semibold mb-1 mt-3">Сценарії результату та графік</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Песимістичний (верхня межа інфляції):</strong> сценарій вищої інфляції
+                  <span class="badge text-bg-danger">червона картка</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Очікуваний (бутстрап-середнє):</strong> середній історичний прогноз
+                  <span class="badge text-bg-primary">синя картка</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Оптимістичний (нижня межа інфляції):</strong> сценарій помірної інфляції
+                  <span class="badge text-bg-success">зелена картка</span>.
+                </li>
+                <li class="mb-1">
+                  <strong>Графік прогнозу:</strong> порівнює криві спадання всіх трьох сценаріїв поруч.
+                </li>
+                <li class="mb-1">
+                  <strong>Примітка про походження даних:</strong> показує точний набір даних і методологію
+                  моделі інфляції для обраної валюти.
+                </li>
+              </ul>
+            </div>
+
+            <h6 class="fw-bold text-primary mb-3 mt-4">2. Бічна панель (права колонка)</h6>
+
+            <!-- Курси НБУ -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-currency-exchange me-1 text-primary"></i> Офіційні курси валют НБУ</p>
+              <ul class="mb-0">
+                <li class="mb-1">Відображає найновіші офіційні курси валют, опубліковані Національним банком України.</li>
+                <li class="mb-1">Основні валюти: USD, EUR, PLN та GBP відносно базової валюти (грн).</li>
+                <li class="mb-0">Показує дату набуття чинності та офіційне джерело (bank.gov.ua).</li>
+              </ul>
+            </div>
+
+            <!-- Ціни на метали НБУ -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-gem me-1 text-primary"></i> Облікові ціни НБУ на дорогоцінні метали</p>
+              <ul class="mb-2">
+                <li class="mb-1">Офіційні облікові ціни НБУ на банківські метали в реальному часі:</li>
+              </ul>
+              <p class="mb-2">
+                <span class="badge text-bg-warning">Золото (XAU)</span>
+                <span class="badge text-bg-light text-dark border">Срібло (XAG)</span>
+                <span class="badge text-bg-secondary">Платина (XPT)</span>
+                <span class="badge text-bg-dark">Паладій (XPD)</span>
+              </p>
+              <ul class="mb-0">
+                <li class="mb-0">Відображає значення за тройську унцію та орієнтовний курс за грам у гривні.</li>
+              </ul>
+            </div>
+
+            <!-- Загальний баланс -->
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-wallet-fill me-1 text-primary"></i> Загальний баланс (усі рахунки)</p>
+              <ul class="mb-0">
+                <li class="mb-1">Об'єднує всі зареєстровані активи (готівкові рахунки, депозити та оцінку банківських металів) у єдиний баланс портфеля.</li>
+                <li class="mb-1">Перераховує баланси в іноземній валюті та фізичні метали в еквівалент гривні за поточними офіційними курсами НБУ.</li>
+                <li class="mb-1">Показує еквіваленти в інших валютах (наприклад, загальна вартість портфеля у USD, EUR та грн).</li>
+                <li class="mb-0">Окремо виділяє загальну вартість металів, якщо існують металеві рахунки.</li>
+              </ul>
+            </div>
+
+            <!-- Баланси за валютами -->
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-pie-chart me-1 text-primary"></i> Баланси за валютами та метали в портфелі</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Баланси за валютами:</strong> детальний підсумок ліквідних коштів за кодами валют,
+                  із поточним номінальним балансом та еквівалентом у гривні.
+                </li>
+                <li class="mb-1">
+                  <strong>Метали в портфелі:</strong> детальний розподіл фізичних дорогоцінних металів
+                  за всіма рахунками, зокрема:
+                  <ul class="mb-0">
+                    <li>загальна вага в грамах (<code>г</code>);</li>
+                    <li>загальна оцінена вартість у гривні за поточною ціною НБУ за грам.</li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Рахунки                                                          -->
+        <!-- ================================================================ -->
+        <section id="sec-accounts-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-wallet2 fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Розділ «Рахунки»</h5>
+            </div>
+
+            <p>
+              Батьківське меню «Рахунки» надає комплексне відстеження, обслуговування та аналітику всіх
+              особистих фінансових активів: фізична готівка/банківські гаманці, строкові банківські
+              депозити та дорогоцінні метали (золото і срібло).
+            </p>
+
+            <!-- Огляд навігації -->
+            <p class="fw-semibold mb-2 mt-3"><i class="bi bi-signpost-2 me-1 text-primary"></i> Огляд навігації</p>
+            <p class="text-muted small mb-2">Доступ до функцій розділу — через випадне меню <strong>«Рахунки»</strong> у верхній панелі навігації:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/accounts}" class="fw-semibold text-decoration-none">Усі рахунки</a>
+                <code class="ms-1">/accounts</code> &mdash; центральний реєстр усіх активних, заморожених або закритих рахунків із швидкими діями.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/cash-accounts/new}" class="fw-semibold text-decoration-none">Додати готівковий рахунок</a>
+                <code class="ms-1">/cash-accounts/new</code> &mdash; створення стандартних банківських рахунків або балансів фізичної готівки.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/deposit-accounts/new}" class="fw-semibold text-decoration-none">Додати депозитний рахунок</a>
+                <code class="ms-1">/deposit-accounts/new</code> &mdash; відкриття строкових депозитів із відсотковими ставками, розрахунком податків і відстеженням закінчення строку.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/precious-metal-accounts/new}" class="fw-semibold text-decoration-none">Додати рахунок дорогоцінних металів</a>
+                <code class="ms-1">/precious-metal-accounts/new</code> &mdash; відкриття рахунків для фізичного золота або срібла з обліком ваги в грамах.
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/precious-metal-accounts/add-metal}" class="fw-semibold text-decoration-none">Додати / зняти метал</a>
+                <code class="ms-1">/precious-metal-accounts/add-metal</code> &mdash; реєстрація надходжень або ліквідації дорогоцінних металів на конкретних або автоматично визначених металевих рахунках.
+              </li>
+            </ul>
+
+            <!-- 1. Усі рахунки -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Усі рахунки <code class="fs-6 fw-normal">/accounts</code></h6>
+            <p>Перегляд «Усі рахунки» — це інвентаризація портфеля, де централізовано всі рахунки-активи.</p>
+            <p class="fw-semibold mb-2">Підсумок і колонки таблиці</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Назва:</strong> визначений користувачем ідентифікатор рахунку.</li>
+              <li class="mb-1"><strong>Відкрито:</strong> початкова дата відкриття.</li>
+              <li class="mb-1">
+                <strong>Тип:</strong> візуальний бейдж категорії активу:
+                <p class="mb-1 mt-1">
+                  <span class="badge text-bg-info">Депозит</span>
+                  <span class="badge text-bg-warning">Золото</span>
+                  <span class="badge text-bg-light text-dark border">Срібло</span>
+                  <span class="badge text-bg-light text-dark border">Готівка / банк</span>
+                </p>
+              </li>
+              <li class="mb-1">
+                <strong>Баланс:</strong> ліквідний баланс або запас:
+                <ul class="mb-1">
+                  <li>Стандартні рахунки: відображаються як відформатована сума (наприклад, 1,000.00 USD).</li>
+                  <li>Рахунки дорогоцінних металів: фізична вага в грамах разом із вартістю у валюті обліку (наприклад, 50.000 г &middot; 3,250.00 USD).</li>
+                </ul>
+              </li>
+              <li class="mb-1"><strong>Статус:</strong> поточний операційний стан (Активний, Заморожений або Закритий).</li>
+              <li class="mb-1">
+                <strong>Дії:</strong> інтерактивні швидкі посилання в кожному рядку:
+                <ul class="mb-0">
+                  <li><strong>Розрахунок і податки</strong> (лише для депозитних рахунків): пряме посилання на <code>/deposit-accounts/{id}/settlement</code> для перегляду нарахованих відсотків і розбивки за строком.</li>
+                  <li><strong>Керування рахунком</strong> (іконка шестерні): веде до форми оновлення (<code>/cash-accounts/{id}/update</code>, <code>/deposit-accounts/{id}/update</code> або <code>/precious-metal-accounts/{id}/update</code>).</li>
+                  <li><strong>Валютний аналіз</strong> (іконка графіка): порівняння курсів і гіпотетичних результатів для інших доступних валют (<code>/accounts/{id}/analytics/currency-comparison</code>).</li>
+                  <li><strong>Історія транзакцій</strong> (іконка годинника): повна виписка за реєстром (<code>/accounts/{id}/transactions</code> або <code>/precious-metal-accounts/{id}/transactions</code>).</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 2. Готівковий рахунок -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Додати готівковий рахунок <code class="fs-6 fw-normal">/cash-accounts/new</code></h6>
+            <p>Призначено для реєстрації повсякденних розрахункових, ощадних рахунків або фізичної готівки.</p>
+            <p class="fw-semibold mb-2">Поля введення</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Назва рахунку</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; описова назва (2&ndash;100 символів; наприклад, Основний гаманець, Резервний рахунок).</li>
+              <li class="mb-1"><strong>Валюта</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; вибір базової валюти (USD, EUR або UAH).</li>
+              <li class="mb-1"><strong>Початковий баланс</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; початкова сума при відкритті (мінімум 0.00).</li>
+              <li class="mb-1"><strong>Статус</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; типовим є ACTIVE. Можна одразу задати FROZEN або CLOSED.</li>
+              <li class="mb-0"><strong>Дата відкриття</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; дата відкриття рахунку (поточна або минула).</li>
+            </ul>
+
+            <!-- 3. Депозитний рахунок -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Додати депозитний рахунок <code class="fs-6 fw-normal">/deposit-accounts/new</code></h6>
+            <p>Забезпечує відстеження строкових депозитів з автоматичним розрахунком строків, валових відсотків і податкових зобов'язань.</p>
+            <p class="fw-semibold mb-2">Поля введення</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Назва рахунку</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; назва депозиту (наприклад, 12М строковий, Ощадний з високою ставкою).</li>
+              <li class="mb-1"><strong>Валюта</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; валюта номіналу (USD, EUR, UAH).</li>
+              <li class="mb-1"><strong>Початковий депозит</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; початкова сума, заблокована у строковому депозиті.</li>
+              <li class="mb-1"><strong>Відсоткова ставка (% на рік)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; річна відсоткова ставка (наприклад, 5.50 річних).</li>
+              <li class="mb-1"><strong>Податок на відсотки (%)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; ставка податку, що утримується з валових доходів (наприклад, 5.00% або 19.50%).</li>
+              <li class="mb-1"><strong>Дата відкриття</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; дата відкриття договору.</li>
+              <li class="mb-0">
+                <strong>Строк (місяців)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; період інвестиції в місяцях (1&ndash;600 місяців).
+                Система динамічно показує та розраховує дату закінчення строку: Дата відкриття + Строк.
+              </li>
+            </ul>
+
+            <!-- 4. Рахунок дорогоцінних металів -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Додати рахунок дорогоцінних металів <code class="fs-6 fw-normal">/precious-metal-accounts/new</code></h6>
+            <p>Керує фізичними дорогоцінними металами, які вимірюються вагою в грамах, а не стандартними грошовими балансами.</p>
+            <p class="fw-semibold mb-2">Поля введення</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Назва рахунку</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; ідентифікатор сховища або рахунку (наприклад, Сховище золотих злитків).</li>
+              <li class="mb-1"><strong>Тип металу</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; оберіть GOLD або SILVER (кожен метал ведеться в окремих рахунках).</li>
+              <li class="mb-1"><strong>Валюта</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; валюта оцінки та транзакцій (USD, EUR, UAH), у якій зазначено ціну купівлі за грам.</li>
+              <li class="mb-1"><strong>Початкова вага (г)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; початкова фізична вага в грамах (до 3 десяткових знаків).</li>
+              <li class="mb-1">
+                <strong>Ціна купівлі за грам</strong> &mdash; вартість оцінки за грам (до 4 десяткових знаків).
+                <em>Примітка:</em> якщо початкова вага більша за нуль, ціна за грам є обов'язковою для ініціалізації книги обліку.
+              </li>
+              <li class="mb-1"><strong>Статус</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; початковий операційний стан (ACTIVE, FROZEN, CLOSED).</li>
+              <li class="mb-0"><strong>Дата відкриття</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; дата придбання (не може бути в майбутньому).</li>
+            </ul>
+
+            <!-- 5. Додати / зняти метал -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Додати / зняти метал <code class="fs-6 fw-normal">/precious-metal-accounts/add-metal</code></h6>
+            <p>Окремий портал операцій для коригування запасів дорогоцінних металів на рахунках без ручної навігації по меню рахунків.</p>
+            <p class="fw-semibold mb-2">Поля введення та механіка роботи</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Операція:</strong> оберіть <em>Додати метал</em> (купівля/внесення) або <em>Зняти метал</em> (продаж/ліквідація).</li>
+              <li class="mb-1"><strong>Метал:</strong> укажіть GOLD або SILVER.</li>
+              <li class="mb-1">
+                <strong>Рахунок:</strong>
+                <ul class="mb-1">
+                  <li>Залиште значення <em>Автоматично</em>: якщо у вас лише один рахунок для обраного металу, система автоматично спрямує транзакцію на нього.</li>
+                  <li>Оберіть конкретний рахунок зі списку, якщо для одного металу існує кілька рахунків.</li>
+                </ul>
+              </li>
+              <li class="mb-1"><strong>Вага (г):</strong> фізична кількість металу в грамах.</li>
+              <li class="mb-1"><strong>Ціна за грам:</strong> оцінка за грам у валюті обраного цільового рахунку.</li>
+              <li class="mb-1"><strong>Дата:</strong> дата фізичної транзакції (дозволені минулі дати).</li>
+              <li class="mb-0">
+                <strong>Захист від помилок:</strong> для зняття система перевіряє, що запитувана вага не перевищує
+                поточний запас, і відхиляє транзакції, якщо балансу недостатньо.
+              </li>
+            </ul>
+
+            <!-- Таблиця керування -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Керування та обслуговування рахунків</h6>
+            <p>Кожен рахунок можна оновити через його персональний перегляд «Керування» (<code>/update</code>):</p>
+            <div class="table-responsive mb-3">
+              <table class="table table-striped table-hover align-middle">
+                <thead>
+                <tr>
+                  <th style="width: 25%">Тип рахунку</th>
+                  <th style="width: 35%">Можливості керування</th>
+                  <th style="width: 40%">Ключові операційні правила</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td>
+                    <strong>Готівковий рахунок</strong><br>
+                    <code class="small">/cash-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Виконувати ручне Поповнення (додавання коштів) або Зняття (видалення коштів).</li>
+                      <li>Оновлювати статус рахунку (ACTIVE, FROZEN, CLOSED).</li>
+                    </ul>
+                  </td>
+                  <td>Транзакції строго заборонені, якщо рахунок не має статусу ACTIVE.</td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Депозитний рахунок</strong><br>
+                    <code class="small">/deposit-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Поповнення: внести додаткові кошти посеред строку.</li>
+                      <li>Закрити й зняти: завершити строковий депозит при закінченні строку.</li>
+                    </ul>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Додавання коштів дозволено лише до закінчення строку.</li>
+                      <li>Після настання дати закінчення строку депозит блокується для нових надходжень. Можна закрити рахунок і перерахувати повну виплату (Тіло депозиту + Чисті відсотки після податків) на активний готівковий рахунок у тій самій валюті.</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Металевий рахунок</strong><br>
+                    <code class="small">/precious-metal-accounts/{id}/update</code>
+                  </td>
+                  <td>
+                    <ul class="mb-0 ps-3">
+                      <li>Реєструвати рухи Додати або Зняти для кожного рахунку.</li>
+                      <li>Змінювати статус рахунку.</li>
+                    </ul>
+                  </td>
+                  <td>Оновлення синхронізують фізичну вагу (грами) та балансову вартість у валюті.</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Виписки -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Виписки та реєстри</h6>
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-clock-history me-1 text-primary"></i> Історія транзакцій <code class="fs-6 fw-normal">/accounts/{id}/transactions</code></p>
+              <ul class="mb-0">
+                <li class="mb-1">Відображає інтерактивний графік історії балансу, що показує кроки вартості рахунку в часі.</li>
+                <li class="mb-0">
+                  Рядки деталізують Дату/час, Тип транзакції (ПОПОВНЕННЯ, ЗНЯТТЯ, ПЕРЕКАЗ НА РАХУНОК (КРЕДИТ),
+                  ПЕРЕКАЗ З РАХУНКУ (ДЕБЕТ), НАРАХОВАНІ ВІДСОТКИ), Суму, Баланс після та одночасні еквівалентні
+                  значення в кількох валютах (Екв. грн, Екв. дол., Екв. євро).
+                </li>
+              </ul>
+            </div>
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-gem me-1 text-primary"></i> Історія операцій з металами <code class="fs-6 fw-normal">/precious-metal-accounts/{id}/transactions</code></p>
+              <ul class="mb-0">
+                <li class="mb-1">Містить графік історії металевих запасів, що відстежує фізичні грами в часі.</li>
+                <li class="mb-0">
+                  Колонки таблиці: Дата, Тип (Додано / Знято), Метал, Вага руху (<code>г</code>),
+                  Ціна за грам, Загальна вартість і системний час запису.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Перекази                                                         -->
+        <!-- ================================================================ -->
+        <section id="sec-transfers-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-arrow-left-right fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Розділ «Перекази»</h5>
+            </div>
+
+            <p>
+              Батьківське меню «Перекази» дозволяє переміщувати кошти між власними рахунками, забезпечує
+              атомарне відстеження транзакцій і веде журнал аудиту кожного руху коштів та виплати
+              при закритті депозиту.
+            </p>
+
+            <!-- Огляд навігації -->
+            <p class="fw-semibold mb-2 mt-3"><i class="bi bi-signpost-2 me-1 text-primary"></i> Огляд навігації</p>
+            <p class="text-muted small mb-2">Доступ до функцій переказів — через випадне меню <strong>«Перекази»</strong> у верхній панелі навігації:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/transfers/new}" class="fw-semibold text-decoration-none">Переказ коштів</a>
+                <code class="ms-1">/transfers/new</code> &mdash; спеціальна форма для ініціювання переказів між рахунками.
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/transfers/history}" class="fw-semibold text-decoration-none">Історія переказів</a>
+                <code class="ms-1">/transfers/history</code> &mdash; центральний журнал усіх рухів коштів по портфелю, спочатку найновіші.
+              </li>
+            </ul>
+
+            <!-- Основні правила -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Основні правила та бізнес-обмеження переказів</h6>
+            <p class="small text-muted mb-2">Кожен переказ у застосунку дотримується таких операційних обмежень:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Придатність рахунку-джерела (лише готівка):</strong> кошти можуть надходити лише з активних
+                готівкових рахунків. Депозитні рахунки — заблоковані договори і не можуть ініціювати ручні перекази.
+              </li>
+              <li class="mb-1">
+                <strong>Придатність рахунку-одержувача:</strong> можна переказувати кошти на інший активний
+                готівковий рахунок або поповнити активний депозитний рахунок.
+              </li>
+              <li class="mb-1">
+                <strong>Відповідність валют:</strong> рахунок-джерело й рахунок-одержувач мають бути в одній валюті
+                (наприклад, USD до USD, грн до грн, EUR до EUR). Конвертація між валютами не допускається.
+              </li>
+              <li class="mb-1">
+                <strong>Вимога до статусу рахунків:</strong> рахунок-відправник і рахунок-одержувач мають мати
+                статус ACTIVE. Заморожені (FROZEN) або закриті (CLOSED) рахунки не можуть надсилати чи отримувати перекази.
+              </li>
+              <li class="mb-1"><strong>Різні рахунки:</strong> джерело й одержувач мають бути різними рахунками.</li>
+              <li class="mb-1">
+                <strong>Достатній баланс:</strong> сума переказу не може перевищувати доступний баланс рахунку-джерела.
+              </li>
+              <li class="mb-1">
+                <strong>Перевірка строку депозиту:</strong> перекази на депозитний рахунок розглядаються як
+                додаткові внески. Якщо цільовий депозит досяг або минув дату закінчення строку, він більше
+                не приймає надходжень.
+              </li>
+              <li class="mb-1">
+                <strong>Ефект подвійного запису:</strong> кожен переказ створює дві атомарні транзакції:
+                <ul class="mb-1">
+                  <li>ДЕБЕТ (списання коштів) на рахунку-джерелі.</li>
+                  <li>КРЕДИТ (зарахування коштів) на рахунку-одержувачі.</li>
+                  <li>Обидві частини пов'язані унікальним референсом (наприклад, <code>TRF-3F9A2C1B8D4E</code>).</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Вплив на загальний статок портфеля:</strong> внутрішні перекази не змінюють загальний
+                статок; вони лише переміщують кошти всередині портфеля. Тому внутрішні перекази видимі
+                в історії конкретних рахунків, але не відображаються на агрегованому східчастому графіку
+                на Головній сторінці.
+              </li>
+            </ul>
+
+            <!-- 1. Переказ коштів -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Переказ коштів <code class="fs-6 fw-normal">/transfers/new</code></h6>
+            <p>Використовуйте цю форму для ініціювання руху коштів між рахунками.</p>
+            <p class="fw-semibold mb-2">Поля форми</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>З рахунку (джерело)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash;
+                список усіх АКТИВНИХ готівкових рахунків із поточним балансом та валютою
+                (наприклад, Гаманець (USD) - баланс 100.00 USD).
+              </li>
+              <li class="mb-1">
+                <strong>На рахунок (одержувач)</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash;
+                список усіх АКТИВНИХ рахунків-одержувачів (готівкових і депозитних) із мітками
+                <span class="badge text-bg-light text-dark border">[Готівка]</span> або
+                <span class="badge text-bg-light text-dark border">[Депозит]</span>.
+              </li>
+              <li class="mb-0">
+                <strong>Сума</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash;
+                сума переказу. Більша за нуль, щонайбільше два десяткові знаки (мінімум 0.01).
+              </li>
+            </ul>
+
+            <p class="fw-semibold mb-2">Як здійснити переказ</p>
+            <ol class="mb-3">
+              <li class="mb-1">Відкрийте <strong>Перекази &rarr; Переказ коштів</strong> у верхньому меню.</li>
+              <li class="mb-1">Оберіть активний готівковий рахунок у полі <em>З рахунку (джерело)</em>.</li>
+              <li class="mb-1">Оберіть активний рахунок-одержувач у тій самій валюті в полі <em>На рахунок (одержувач)</em>.</li>
+              <li class="mb-1">Введіть суму переказу (переконайтеся, що вона &le; балансу рахунку-джерела).</li>
+              <li class="mb-1">Натисніть <strong>Переказ коштів</strong>.</li>
+              <li class="mb-0">
+                Після завершення система перенаправить на «Усі рахунки» (<code>/accounts</code>) із зеленим
+                банером підтвердження, де зазначено суму, валюти, джерело, одержувача та згенерований
+                референс переказу.
+              </li>
+            </ol>
+
+            <!-- 2. Історія переказів -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Історія переказів <code class="fs-6 fw-normal">/transfers/history</code></h6>
+            <p>
+              Таблиця «Історія переказів» — це єдиний реєстр усіх міжрахункових рухів у хронологічному
+              порядку, найновіші записи — першими.
+            </p>
+            <p class="fw-semibold mb-2">Структура таблиці</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Дата й час:</strong> час обробки переказу (формат <code>yyyy-MM-dd HH:mm</code>).</li>
+              <li class="mb-1"><strong>Референс:</strong> унікальний ідентифікатор, спільний для обох частин руху (наприклад, <code>TRF-3F9A2C1B8D4E</code>).</li>
+              <li class="mb-1"><strong>Відправник:</strong> назва рахунку-джерела та бейдж типу (Готівка або Депозит).</li>
+              <li class="mb-1"><strong>Одержувач:</strong> назва цільового рахунку та бейдж типу (Готівка або Депозит).</li>
+              <li class="mb-1"><strong>Сума:</strong> сума руху з двома десятковими знаками та позначкою валюти (наприклад, 250.00 USD).</li>
+              <li class="mb-1">
+                <strong>Тип:</strong> бейдж походження руху:
+                <ul class="mb-1">
+                  <li>
+                    <span class="badge text-bg-primary">Переказ</span> &mdash; звичайний ручний переказ користувача
+                    між готівковими рахунками або з готівки на депозит.
+                  </li>
+                  <li>
+                    <span class="badge text-bg-warning">Закриття депозиту</span> &mdash; автоматична виплата,
+                    виконана, коли дозрілий депозитний рахунок було закрито та виплачено на готівковий рахунок.
+                  </li>
+                </ul>
+              </li>
+            </ul>
+
+            <p class="fw-semibold mb-2">Швидкі дії</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Кнопка «Новий переказ»:</strong> розташована праворуч над таблицею для швидкого переходу
+                до форми переказу.
+              </li>
+              <li class="mb-0">
+                <strong>Порожній стан:</strong> якщо переказів ще немає, картка порожнього стану пропонує
+                кнопку <em>«Здійснити переказ»</em>.
+              </li>
+            </ul>
+
+            <!-- Помилки -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">Поширені помилки та їх вирішення</h6>
+            <div class="table-responsive">
+              <table class="table table-striped table-hover align-middle">
+                <thead>
+                <tr>
+                  <th style="width: 40%">Повідомлення про помилку</th>
+                  <th style="width: 25%">Причина</th>
+                  <th style="width: 35%">Рішення</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td>Не можна переказувати кошти на той самий рахунок: джерело й одержувач мають відрізнятися.</td>
+                  <td>Обрані рахунок-джерело й рахунок-одержувач збігаються.</td>
+                  <td>Оберіть два різні рахунки.</td>
+                </tr>
+                <tr>
+                  <td>Невідповідність валют: не можна переказати з 'X' на 'Y'...</td>
+                  <td>Обрані рахунки номіновані в різних валютах (наприклад, USD до EUR).</td>
+                  <td>Переконайтеся, що обидва рахунки мають однаковий код валюти.</td>
+                </tr>
+                <tr>
+                  <td>Недостатньо коштів: баланс рахунку 'X' становить...</td>
+                  <td>Введена сума перевищує доступний баланс рахунку-джерела.</td>
+                  <td>Введіть суму, що дорівнює або менша за баланс джерела.</td>
+                </tr>
+                <tr>
+                  <td>Депозитний рахунок 'X' досяг дати закінчення строку... і більше не приймає коштів.</td>
+                  <td>Цільовий депозит минув дату закінчення строку.</td>
+                  <td>Закрийте депозит на сторінці <code>/deposit-accounts/{id}/update</code> і за потреби відкрийте новий депозитний рахунок.</td>
+                </tr>
+                <tr>
+                  <td>Рахунок-джерело 'X' має статус FROZEN/CLOSED...</td>
+                  <td>Обране джерело або одержувач не є активними.</td>
+                  <td>Активуйте рахунок у налаштуваннях керування перед ініціюванням переказу.</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- Графіки інфляції                                                 -->
+        <!-- ================================================================ -->
+        <section id="sec-inflation-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-graph-up-arrow fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Розділ «Графіки інфляції»</h5>
+            </div>
+
+            <p>
+              Розділ «Графіки інфляції» надає історичні інтерактивні точкові графіки та статистичну аналітику
+              річних показників індексу споживчих цін (ІСЦ) для ключових відстежуваних економік світу.
+              Використовується автоматична архітектура кешування з пріоритетом бази даних: збережені записи
+              відображаються миттєво з локальної бази, а відсутні календарні роки завантажуються на льоту
+              з API відповідного віддаленого провайдера та кешуються для подальших запитів.
+            </p>
+
+            <!-- 1. Навігація -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Навігація та огляд</h6>
+            <p class="text-muted small mb-2">Доступ до графіків — через меню <strong>«Графіки інфляції»</strong> у верхній панелі навігації:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <a th:href="@{/inflation/nbu/annual-chart}" class="fw-semibold text-decoration-none">Графік НБУ</a>
+                <code class="ms-1">/inflation/nbu/annual-chart</code> &mdash; національний річний ІСЦ України (грн) у вигляді точкового графіка.
+              </li>
+              <li class="mb-1">
+                <a th:href="@{/inflation/worldbank/annual-chart}" class="fw-semibold text-decoration-none">Графік Світового банку</a>
+                <code class="ms-1">/inflation/worldbank/annual-chart</code> &mdash; річний ІСЦ єврозони (EUR).
+              </li>
+              <li class="mb-0">
+                <a th:href="@{/inflation/statbureau/annual-chart}" class="fw-semibold text-decoration-none">Графік StatBureau</a>
+                <code class="ms-1">/inflation/statbureau/annual-chart</code> &mdash; річний ІСЦ США (USD).
+              </li>
+            </ul>
+
+            <!-- 2. Керування -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Керування графіком і механіка даних</h6>
+            <p class="small text-muted mb-2">Кожна сторінка графіка має уніфіковані елементи керування та спільну механіку:</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Вибір періоду (роки):</strong> оберіть 2, 5, 10, 15 або 20 років (типово 5 років).
+                Недійсні значення періоду дають м'яке попередження валідації, а не збій застосунку.
+              </li>
+              <li class="mb-1">
+                <strong>Вікно аналізу:</strong> відображаються лише завершені календарні роки. Поточний рік
+                навмисно виключено, адже річні показники «грудень-до-грудня» остаточно визначаються лише
+                після закриття року.
+              </li>
+              <li class="mb-1">
+                <strong>Індикатори походження даних:</strong> наведення курсора на точку або перегляд таблиці
+                даних чітко розрізняє:
+                <ul class="mb-1">
+                  <li><strong>Локальна база даних</strong> (<code>database</code>): дані завантажено безпосередньо з локального сховища без мережевої затримки.</li>
+                  <li><strong>Отримано з API</strong> (<code>api</code>): відсутні роки завантажено наживо під час запиту та збережено в локальному сховищі.</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Банери зворотного зв'язку:</strong>
+                <ul class="mb-0">
+                  <li><strong>Попередження про отримання з API:</strong> показує, яких років не вистачало локально та які було завантажено під час поточного перегляду.</li>
+                  <li><strong>Попередження про затримку / недоступність:</strong> повідомляє, якщо певні роки ще не опубліковані провайдером (наприклад, затримка звітності Світового банку).</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 3. Діапазони -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Колірні діапазони серйозності та зведена статистика</h6>
+            <p>
+              Кожен графік автоматично розподіляє річні показники за стандартизованими діапазонами серйозності
+              та обчислює описові метрики безпосередньо під візуалізацією.
+            </p>
+            <p class="fw-semibold mb-2">Колірні діапазони серйозності</p>
+            <ul class="mb-3">
+              <li class="mb-1"><span class="badge text-bg-success">&lt; 5%</span> &mdash; низька / цільова інфляція.</li>
+              <li class="mb-1"><span class="badge text-bg-warning">5% &ndash; 10%</span> &mdash; помірна інфляція.</li>
+              <li class="mb-1"><span class="badge" style="background-color:#fd7e14">10% &ndash; 20%</span> &mdash; підвищена інфляція.</li>
+              <li class="mb-1"><span class="badge text-bg-danger">&ge; 20%</span> &mdash; серйозна / висока інфляція.</li>
+            </ul>
+            <p class="fw-semibold mb-2">Картки зведених показників</p>
+            <ul class="mb-3">
+              <li class="mb-1"><strong>Середнє:</strong> середній річний показник інфляції за всі побудовані роки.</li>
+              <li class="mb-1"><strong>Найвищий:</strong> піковий річний показник інфляції та відповідний календарний рік.</li>
+              <li class="mb-1"><strong>Найнижчий:</strong> мінімальний річний показник інфляції та відповідний календарний рік.</li>
+              <li class="mb-0"><strong>Останній:</strong> показник інфляції за найновіший завершений рік.</li>
+            </ul>
+
+            <!-- 4. Провайдери -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Специфікації економік і провайдерів</h6>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2">Річний графік інфляції НБУ (Україна &mdash; грн)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Маршрут:</strong> <code>/inflation/nbu/annual-chart</code></li>
+                <li class="mb-1"><strong>Джерело даних:</strong> StatService API Національного банку України (<code>prices_price_cpi_</code>).</li>
+                <li class="mb-1"><strong>Відстежуваний ряд:</strong> головний національний річний індекс споживчих цін (рік-до-року, код <code>DTPY_</code>, товарна група Total).</li>
+                <li class="mb-0"><strong>Горизонт покриття:</strong> національний річний ряд ІСЦ починається з 2007 року; запити до API обмежено, щоб не запитувати дані до 2007 року.</li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2">Річний графік інфляції Світового банку (Єврозона &mdash; EUR)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Маршрут:</strong> <code>/inflation/worldbank/annual-chart</code></li>
+                <li class="mb-1"><strong>Джерело даних:</strong> World Bank Open Data API v2.</li>
+                <li class="mb-1"><strong>Відстежуваний ряд:</strong> індикатор <code>FP.CPI.TOTL.ZG</code> (Інфляція, споживчі ціни (річна %)) для економіки з кодом <code>XC</code> (Єврозона).</li>
+                <li class="mb-0"><strong>Примітка про публікацію:</strong> Світовий банк публікує річні агреговані індекси із затримкою звітності; якщо найновіший завершений рік ще не проіндексовано, графік показує решту доступних років.</li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3">
+              <p class="fw-semibold mb-2">Річний графік інфляції StatBureau (США &mdash; USD)</p>
+              <ul class="mb-0">
+                <li class="mb-1"><strong>Маршрут:</strong> <code>/inflation/statbureau/annual-chart</code></li>
+                <li class="mb-1"><strong>Джерело даних:</strong> річний API StatBureau.org.</li>
+                <li class="mb-1"><strong>Відстежуваний ряд:</strong> головний річний ІСЦ США (календарний рік, «грудень-до-грудня»).</li>
+                <li class="mb-0">
+                  <strong>Резервна логіка:</strong> дані отримуються напряму через endpoint
+                  <code>calculate-inflation-rate-json</code>; якщо він недоступний, місячні темпи MoM
+                  математично компаундуються:
+                  (1&nbsp;+&nbsp;r<sub>1</sub>)(1&nbsp;+&nbsp;r<sub>2</sub>)&hellip;(1&nbsp;+&nbsp;r<sub>12</sub>)&nbsp;&minus;&nbsp;1.
+                </li>
+              </ul>
+            </div>
+
+            <!-- 5. Таблиця даних -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Таблиця даних графіка</h6>
+            <p class="small text-muted mb-2">Розташована в нижній частині кожного графіка, таблиця «Дані графіка» деталізує кожну побудовану точку:</p>
+            <ul class="mb-0">
+              <li class="mb-1"><strong>Рік:</strong> календарний рік вимірювання.</li>
+              <li class="mb-1">
+                <strong>Річна інфляція:</strong> зафіксована відсоткова зміна, стилізована динамічно за знаком
+                (червоний для зростання цін, зелений для зниження).
+              </li>
+              <li class="mb-0">
+                <strong>Джерело:</strong> візуальний бейдж, що показує, чи надійшла точка з
+                <span class="badge text-bg-light text-dark border">локальної бази даних</span>, чи
+                <span class="badge text-bg-secondary">отримано з API</span>.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<br>
+<br>
+<br>
+<br>
+<br>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+</body>
+</html>
