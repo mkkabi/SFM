@@ -7,7 +7,6 @@ import com.dnu.sfm.dto.DepositSettlementDto;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.CashAccount;
-import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.model.TransactionType;
 import com.dnu.sfm.exception.AccountNotFoundException;

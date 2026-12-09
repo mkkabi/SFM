@@ -55,9 +55,9 @@ public record DepositAccountDto(
         @PastOrPresent(message = "{v.date.pastOrPresent}")
         LocalDate startDate,
 
-        /**
-         * Deposit term in months chosen by the user; the maturity date is
-         * calculated as {@code startDate + termMonths} months.
+        /*
+          Deposit term in months chosen by the user; the maturity date is
+          calculated as {@code startDate + termMonths} months.
          */
         @NotNull(message = "{v.term.required}")
         @Min(value = 1, message = "{v.term.min}")
@@ -67,7 +67,7 @@ public record DepositAccountDto(
         BigDecimal accruedInterest
 ) {
 
-    /**
+    /*
      * No-args overloaded constructor.
      * Enables initializing an empty instance (e.g. for Spring/Thymeleaf form binding: new DepositAccountDto()).
      */
@@ -106,7 +106,7 @@ public record DepositAccountDto(
     @AssertTrue(message = "{v.term.dateRange}")
     public boolean isDateRangeValid() {
         LocalDate maturity = computedMaturityDate();
-        return startDate == null || termMonths == null || maturity.isAfter(startDate);
+        return startDate == null || termMonths == null || (maturity != null && maturity.isAfter(startDate));
     }
 
     /**

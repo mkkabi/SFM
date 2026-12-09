@@ -39,6 +39,6 @@ public record TransferFormDto(
      */
     @AssertTrue(message = "{v.transfer.different}")
     public boolean isAccountsValid() {
-        return fromAccountId == null || toAccountId == null || !fromAccountId.equals(toAccountId);
+        return fromAccountId == null || !fromAccountId.equals(toAccountId);
     }
 }

@@ -15,20 +15,20 @@
       <h1 th:text="${settlement.accountName} + ' — ' + #{settlement.suffix}">Deposit Settlement</h1>
       <p th:text="#{settlement.overview(${settlement.accountId})}">Overview</p>
     </div>
-    <div class="btn-group">
-      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"
-         th:text="#{settlement.manageTopUp}">
-        Manage / Top Up
-      </a>
-      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"
-         th:text="#{settlement.ledgerHistory}">
-        Ledger History
-      </a>
-      <a th:href="@{/accounts}" class="btn btn-primary"
-         th:text="#{nav.accounts.all}">
-        All Accounts
-      </a>
-    </div>
+<!--    <div class="btn-group">-->
+<!--      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"-->
+<!--         th:text="#{settlement.manageTopUp}">-->
+<!--        Manage / Top Up-->
+<!--      </a>-->
+<!--      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"-->
+<!--         th:text="#{settlement.ledgerHistory}">-->
+<!--        Ledger History-->
+<!--      </a>-->
+<!--      <a th:href="@{/accounts}" class="btn btn-primary"-->
+<!--         th:text="#{nav.accounts.all}">-->
+<!--        All Accounts-->
+<!--      </a>-->
+<!--    </div>-->
   </div>
 
   <!-- Key Metrics Grid -->
@@ -93,6 +93,86 @@
            th:text="${#numbers.formatDecimal(settlement.finalPayout, 1, 'COMMA', 2, 'POINT')} + ' ' + ${settlement.currency}">
         11,104.00 UAH
       </div>
+    </div>
+  </div>
+
+  <!-- Estimated Purchasing Power of the Expected Payout -->
+  <!-- The inflation estimate for the account currency comes from
+       GET /api/inflation/estimate?currency=... (HomeController#inflationEstimate,
+       ResponseEntity<InflationEstimateDto> inflationEstimate(@RequestParam String currency)),
+       then the payout is discounted back to today's money: PV = FV / (1 + i)^n -->
+  <div class="panel" id="purchasingPanel"
+       th:attr="data-currency=${settlement.currency},
+                data-payout=${settlement.finalPayout},
+                data-maturity=${#temporals.format(settlement.maturityDate, 'yyyy-MM-dd')}">
+
+    <div class="panel-header">
+      <h2>
+        <span th:text="#{settlement.pp.title}">Estimated Purchasing Power of the Payout</span>
+        <!-- Tooltip 3: Purchasing power formula -->
+        <i class="bi bi-question-circle-fill text-primary math-tooltip-trigger"
+           role="button"
+           data-formula-target="#purchasing-power-formula-template"
+           th:attr="aria-label=#{settlement.pp.tooltip.title}"></i>
+      </h2>
+      <span class="badge text-bg-primary" id="ppRateBadge" style="display: none;">&ndash;</span>
+    </div>
+
+    <p class="pp-subtitle" th:text="#{settlement.pp.subtitle}">
+      What the expected payout will buy in today's money.
+    </p>
+
+    <!-- Loading state while the inflation estimate is fetched -->
+    <div id="ppLoading" class="text-center text-muted py-4" style="display: none;">
+      <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+      <span th:text="#{home.fv.loading}">Loading inflation estimate&hellip;</span>
+    </div>
+
+    <!-- Unavailable state: the API answered 204/400 or the network call failed -->
+    <div id="ppUnavailable" class="alert alert-warning mb-0" style="display: none;">
+      <i class="bi bi-exclamation-circle-fill me-2"></i>
+      <span id="ppUnavailableText" th:text="#{home.fv.unavailableDefault}">No inflation estimate available.</span>
+    </div>
+
+    <!-- Purchasing power of the payout per inflation scenario -->
+    <div id="ppContent" style="display: none;">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label"><span th:text="#{home.fv.scenario.pessimistic}">Pessimistic</span></div>
+          <div class="metric-value text-red" id="ppPessimisticValue">&ndash;</div>
+          <div class="pp-scenario-hint">
+            <span th:text="#{home.fv.scenario.pessimistic.hint}">high inflation &middot;</span>
+            <span id="ppPessimisticRate">&ndash;</span>
+          </div>
+          <div class="pp-scenario-hint" id="ppPessimisticErosion">&ndash;</div>
+        </div>
+
+        <div class="metric-card highlight">
+          <div class="metric-label"><span th:text="#{home.fv.scenario.expected}">Expected</span></div>
+          <div class="metric-value" id="ppExpectedValue">&ndash;</div>
+          <div class="pp-scenario-hint">
+            <span th:text="#{home.fv.scenario.expected.hint}">bootstrap mean &middot;</span>
+            <span id="ppExpectedRate">&ndash;</span>
+          </div>
+          <div class="pp-scenario-hint" id="ppExpectedErosion">&ndash;</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label"><span th:text="#{home.fv.scenario.optimistic}">Optimistic</span></div>
+          <div class="metric-value text-green" id="ppOptimisticValue">&ndash;</div>
+          <div class="pp-scenario-hint">
+            <span th:text="#{home.fv.scenario.optimistic.hint}">low inflation &middot;</span>
+            <span id="ppOptimisticRate">&ndash;</span>
+          </div>
+          <div class="pp-scenario-hint" id="ppOptimisticErosion">&ndash;</div>
+        </div>
+      </div>
+
+      <!-- Estimate provenance + discounting details (filled by the script below) -->
+      <small class="pp-note text-muted d-block">
+        <i class="bi bi-info-circle me-1"></i>
+        <span id="ppEstimateNote">&ndash;</span>
+      </small>
     </div>
   </div>
 
@@ -220,6 +300,168 @@
 </script>
 
 
+<!-- Estimated purchasing power of the expected payout (the block between the
+     metrics grid and the contract terms panel): fetches the inflation estimate
+     for the account currency from GET /api/inflation/estimate?currency=... -
+     HomeController#inflationEstimate, ResponseEntity<InflationEstimateDto>
+     inflationEstimate(@RequestParam String currency) - and deflates the payout
+     into today's money with PV = FV / (1 + i)^n -->
+<script th:inline="javascript">
+    window.PP_I18N = {
+        locale: /*[[${#locale.toLanguageTag()}]]*/ 'en-US',
+        rateBadge: /*[[#{settlement.pp.rateBadge}]]*/ 'i average = {0}',
+        erosion: /*[[#{settlement.pp.erosion}]]*/ '{0} vs. nominal payout',
+        yearShort: /*[[#{settlement.pp.yearShort}]]*/ 'y',
+        dayShort: /*[[#{settlement.dayShort}]]*/ 'd',
+        noteIntro: /*[[#{home.fv.note.intro}]]*/ '',
+        noteSeries: /*[[#{home.fv.note.series}]]*/ '',
+        noteTail: /*[[#{settlement.pp.note.tail}]]*/ '',
+        noteMatured: /*[[#{settlement.pp.note.matured}]]*/ '',
+        unavailable: /*[[#{home.fv.unavailable}]]*/ 'No reliable {0} inflation series could be resolved right now.',
+        basis: {
+            UAH: /*[[#{home.fv.basis.uah}]]*/ 'Ukrainian CPI (NBU)',
+            EUR: /*[[#{home.fv.basis.eur}]]*/ 'euro-area CPI (World Bank)',
+            USD: /*[[#{home.fv.basis.usd}]]*/ 'US CPI (StatBureau)'
+        },
+        providerFallback: /*[[#{home.fv.basis.fallback}]]*/ 'provider'
+    };
+</script>
+<script type="text/javascript">
+    (function () {
+        const panel = document.getElementById('purchasingPanel');
+        if (!panel) return;
+
+        // Account data stamped on the panel by Thymeleaf
+        const currency = panel.dataset.currency || '';
+        const payout = parseFloat(panel.dataset.payout) || 0;
+        const maturityIso = panel.dataset.maturity || '';
+
+        const I18N = window.PP_I18N;
+        const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
+        const sym = SYMBOLS[currency] || '';
+
+        /** Substitutes {0}, {1}, ... placeholders in a localized template. */
+        const fmt = function (template) {
+            let out = String(template);
+            for (let i = 1; i < arguments.length; i++) {
+                out = out.split('{' + (i - 1) + '}').join(String(arguments[i]));
+            }
+            return out;
+        };
+
+        const fmtMoney = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtPct = (value) => value.toFixed(2) + '%';
+
+        const els = {
+            badge: document.getElementById('ppRateBadge'),
+            loading: document.getElementById('ppLoading'),
+            unavailable: document.getElementById('ppUnavailable'),
+            unavailableText: document.getElementById('ppUnavailableText'),
+            content: document.getElementById('ppContent'),
+            note: document.getElementById('ppEstimateNote'),
+            values: {
+                pessimistic: document.getElementById('ppPessimisticValue'),
+                expected: document.getElementById('ppExpectedValue'),
+                optimistic: document.getElementById('ppOptimisticValue')
+            },
+            rates: {
+                pessimistic: document.getElementById('ppPessimisticRate'),
+                expected: document.getElementById('ppExpectedRate'),
+                optimistic: document.getElementById('ppOptimisticRate')
+            },
+            erosions: {
+                pessimistic: document.getElementById('ppPessimisticErosion'),
+                expected: document.getElementById('ppExpectedErosion'),
+                optimistic: document.getElementById('ppOptimisticErosion')
+            }
+        };
+
+        function showState(which) {
+            // which: 'loading' | 'unavailable' | 'results'
+            els.loading.style.display = which === 'loading' ? '' : 'none';
+            els.unavailable.style.display = which === 'unavailable' ? '' : 'none';
+            els.content.style.display = which === 'results' ? '' : 'none';
+        }
+
+        function showUnavailable() {
+            showState('unavailable');
+            els.unavailableText.textContent = fmt(I18N.unavailable, currency,
+                I18N.basis[currency] || I18N.providerFallback);
+        }
+
+        // Remaining term to maturity in whole days (UTC-safe day diff); years
+        // reuse the Actual/365 day count of DepositInterestCalculatorService.
+        // A matured deposit pays out now: n = 0 and purchasing power is nominal.
+        const parts = maturityIso.split('-').map(Number);
+        const maturityUtc = Date.UTC(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+        const now = new Date();
+        const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        const daysToMaturity = Math.round((maturityUtc - todayUtc) / 86400000);
+        const years = Math.max(0, daysToMaturity) / 365;
+
+        // PV = FV / (1 + i)^n - purchasing power of the payout in today's money
+        const purchasingPower = (ratePercent) => payout / Math.pow(1 + ratePercent / 100, years);
+
+        // High inflation is the PESSIMISTIC case (money buys least), exactly
+        // like the home page projection: upper bound -> pessimistic, mean ->
+        // expected, lower bound -> optimistic.
+        const ratesFrom = (estimate) => ({
+            pessimistic: estimate.upperBoundPercent,
+            expected: estimate.sampleMeanPercent,
+            optimistic: estimate.lowerBoundPercent
+        });
+
+        function renderScenario(key, ratePercent) {
+            const pp = purchasingPower(ratePercent);
+            const erosionPct = payout > 0 && years > 0 ? (1 - pp / payout) * 100 : 0;
+            const rounded = Math.round(erosionPct * 10) / 10;
+            const erosionText = (rounded > 0 ? '-' : '') + rounded.toFixed(1) + '%';
+
+            els.values[key].textContent = sym + ' ' + fmtMoney.format(pp);
+            els.rates[key].textContent = fmtPct(ratePercent);
+            els.erosions[key].textContent = fmt(I18N.erosion, erosionText);
+        }
+
+        function render(estimate) {
+            const rates = ratesFrom(estimate);
+
+            els.badge.textContent = fmt(I18N.rateBadge, fmtPct(rates.expected));
+            els.badge.style.display = '';
+
+            renderScenario('pessimistic', rates.pessimistic);
+            renderScenario('expected', rates.expected);
+            renderScenario('optimistic', rates.optimistic);
+
+            // Estimate provenance (same payload as the home page projection)
+            // plus the discounting details of this particular payout
+            const nominalText = fmtMoney.format(payout) + ' ' + currency;
+            let note = fmt(I18N.noteIntro,
+                    I18N.basis[currency] || I18N.providerFallback,
+                    fmtPct(estimate.sampleMeanPercent),
+                    Math.round(estimate.confidenceLevel * 100),
+                    fmtPct(estimate.lowerBoundPercent),
+                    fmtPct(estimate.upperBoundPercent),
+                    estimate.sampleSize,
+                    estimate.iterations.toLocaleString(I18N.locale))
+                + fmt(I18N.noteSeries, estimate.dataSource);
+            note += daysToMaturity > 0
+                ? fmt(I18N.noteTail, nominalText, maturityIso, daysToMaturity, I18N.dayShort,
+                      years.toFixed(2), I18N.yearShort)
+                : I18N.noteMatured;
+            els.note.innerHTML = note;
+
+            showState('results');
+        }
+
+        showState('loading');
+        fetch('/api/inflation/estimate?currency=' + encodeURIComponent(currency))
+            .then((res) => (res.status === 200 ? res.json() : null)) // 204/400 -> null
+            .then((estimate) => (estimate ? render(estimate) : showUnavailable()))
+            .catch(() => showUnavailable());
+    })();
+</script>
+
+
 <!-- Container holding hidden templates for tooltips -->
 <div class="d-none">
   <!-- Template 1 -->
@@ -244,6 +486,19 @@
       </div>
     </div>
   </div>
+
+  <!-- Template 3 -->
+  <div id="purchasing-power-formula-template">
+    <div class="text-start">
+      <div class="py-1">
+        <p class="formula">$$PV_{real} = \frac{FV}{(1+i)^n}$$</p>
+        <p th:utext="#{settlement.pp.formula.legends}">$FV$ — expected payout at maturity,<br>
+          $i$ — estimated annual inflation,<br>
+          $n$ — remaining term to maturity,<br>
+          $PV_{real}$ — purchasing power in today's money</p>
+      </div>
+    </div>
+  </div>
 </div>
 
 
@@ -251,6 +506,11 @@
 <link rel="stylesheet" th:href="@{/css/vendor/katex/katex.min.css}">
 <script defer th:src="@{/js/vendor/katex/katex.min.js}" ></script>
 <script defer th:src="@{/js/vendor/katex/auto-render.min.js}" ></script>
+
+<br>
+<br>
+<br>
+<br>
 
 <footer th:replace="~{elements.html :: footer}"></footer>
 </body>

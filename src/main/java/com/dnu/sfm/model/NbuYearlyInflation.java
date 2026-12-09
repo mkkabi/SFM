@@ -72,7 +72,7 @@ public class NbuYearlyInflation {
     /**
      * Metric description from NBU (e.g., "txt" or "txten").
      */
-    @Column(name = "description", length = 255)
+    @Column(name = "description")
     private String description;
 
     public NbuYearlyInflation(Integer inflationYear, BigDecimal ratePercent, String tzep, String mcrd081, String description) {

@@ -16,7 +16,7 @@ import java.util.Locale;
  * Client for the NBU exchange site endpoint that publishes daily accounting
  * prices of banking metals:
  * <pre>
- * GET https://bank.gov.ua/NBU_Exchange/exchange_site?start=yyyymmdd&amp;end=yyyymmdd
+ * GET <a href="https://bank.gov.ua/NBU_Exchange/exchange_site?start=yyyymmdd&amp;end=yyyymmdd">...</a>
  *     &amp;valcode=xau&amp;sort=exchangedate&amp;order=desc&amp;json
  * </pre>
  * Per the NBU documentation, a request spanning more than 3 years AND more than

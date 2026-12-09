@@ -56,7 +56,7 @@ public class StatBureauInflationServiceImpl implements StatBureauInflationServic
             return 0;
         }
 
-        Currency currency = entities.get(0).getCurrency();
+        Currency currency = entities.getFirst().getCurrency();
 
         // One bulk load instead of a SELECT per row; last occurrence wins on the
         // (theoretically impossible) duplicate business keys already in the DB.

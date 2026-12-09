@@ -141,7 +141,7 @@ public class BalanceHistoryServiceImpl implements BalanceHistoryService {
                     totalGrams.setScale(METAL_SCALE, RoundingMode.HALF_EVEN)));
         }
 
-        if (steps.isEmpty() || metalType == null) {
+        if (steps.isEmpty()) {
             return EMPTY_HISTORY;
         }
         String code = metalValCode(metalType);

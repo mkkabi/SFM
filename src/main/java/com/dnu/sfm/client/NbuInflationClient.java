@@ -26,7 +26,7 @@ public class NbuInflationClient {
 
     /**
      * Fetches monthly Consumer Price Index (CPI) history for Ukraine directly from NBU.
-     * https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=202301&json
+     * <a href="https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=202301&json">...</a>
      */
     public List<NbuMonthlyInflationRecordDto> getUkraineMonthlyInflation(LocalDate date) {
         String formattedDate = date.format(DateTimeFormatter.ofPattern("yyyyMM"));
@@ -58,7 +58,7 @@ public class NbuInflationClient {
 
     /**
      * Fetches monthly Consumer Price Index (CPI) history for Ukraine directly from NBU.
-     * https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=202301&json
+     * <a href="https://bank.gov.ua/NBUStatService/v1/statdirectory/inflation?period=m&date=202301&json">...</a>
      */
     public List<NbuYearlyInflationRecordDto> getUkraineAnnualInflation(LocalDate date) {
         String formattedDate = date.format(DateTimeFormatter.ofPattern("yyyy"));

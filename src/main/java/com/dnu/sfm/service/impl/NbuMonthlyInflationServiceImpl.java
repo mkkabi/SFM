@@ -69,7 +69,7 @@ public class NbuMonthlyInflationServiceImpl implements NbuMonthlyInflationServic
             return 0;
         }
 
-        LocalDate recordDate = entities.get(0).getRecordDate();
+        LocalDate recordDate = entities.getFirst().getRecordDate();
 
         // One bulk load instead of a SELECT per row; last occurrence wins on the
         // (theoretically impossible) duplicate business keys already in the DB.

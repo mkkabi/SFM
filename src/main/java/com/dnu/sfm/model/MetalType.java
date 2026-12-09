@@ -1,10 +1,13 @@
 package com.dnu.sfm.model;
 
+import lombok.Getter;
+
 /**
  * Metal held by a {@link PreciousMetalAccount}. Every metal has its own
  * accounts, so a {@link GoldAccount} always carries GOLD and a
  * {@link SilverAccount} always carries SILVER.
  */
+@Getter
 public enum MetalType {
 
     /** Physical gold holdings, weighed in grams. */
@@ -23,7 +26,4 @@ public enum MetalType {
         this.displayName = displayName;
     }
 
-    public String getDisplayName() {
-        return displayName;
-    }
 }

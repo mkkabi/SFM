@@ -254,7 +254,7 @@ public class PreciousMetalAccountController {
         }
         // Auto-selected account: fetch the single candidate of that metal
         List<PreciousMetalAccount> candidates = preciousMetalAccountService.getAccountsByMetalType(form.metalType());
-        return candidates.size() == 1 ? candidates.get(0).getName() : form.metalType().name();
+        return candidates.size() == 1 ? candidates.getFirst().getName() : form.metalType().name();
     }
 
     /** Feeds the dropdowns of the Add Metal form. */

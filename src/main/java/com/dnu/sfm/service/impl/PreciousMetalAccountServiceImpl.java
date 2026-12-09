@@ -221,7 +221,7 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
             throw new IllegalArgumentException("Multiple " + metalType.getDisplayName()
                     + " accounts exist - choose the account for this movement");
         }
-        return candidates.get(0);
+        return candidates.getFirst();
     }
 
     /** Only ACTIVE accounts accept metal movements. */

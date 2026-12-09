@@ -22,7 +22,7 @@ public record AddMetalForm(
         @NotNull(message = "{v.metal.type.required}")
         MetalType metalType,
 
-        /** Target account; null means "choose automatically". */
+        /* Target account; null means "choose automatically". */
         Long accountId,
 
         @NotNull(message = "{v.metal.operation.required}")
