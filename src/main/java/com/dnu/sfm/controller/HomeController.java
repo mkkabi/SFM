@@ -98,6 +98,16 @@ public class HomeController {
             model.addAttribute("metalHoldings", Collections.emptyList());
         }
 
+        // Average purchase price per gram and unrealized gain/loss (UAH and %)
+        // per metal type - current NBU value vs average-cost basis - for the
+        // "Metal Performance" block of the home screen.
+        try {
+            model.addAttribute("metalPerformance", portfolioValuationService.getMetalPerformance());
+        } catch (Exception ex) {
+            log.warn("Failed to compute metal performance: {}", ex.getMessage());
+            model.addAttribute("metalPerformance", Collections.emptyList());
+        }
+
         // Portfolio composition (cash / deposits / metals) for the allocation
         // doughnut chart in the chart column of the home screen.
         try {

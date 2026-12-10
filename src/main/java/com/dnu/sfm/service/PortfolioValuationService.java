@@ -1,6 +1,7 @@
 package com.dnu.sfm.service;
 
 import com.dnu.sfm.dto.MetalHoldingsDto;
+import com.dnu.sfm.dto.MetalPerformanceDto;
 import com.dnu.sfm.dto.PortfolioAllocationDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 
@@ -66,4 +67,28 @@ public interface PortfolioValuationService {
      *         metal account exists
      */
     List<MetalHoldingsDto> getMetalHoldings();
+
+    /**
+     * Average purchase price per gram and unrealized gain/loss of the
+     * currently held metal per metal type, for the "Metal Performance" block
+     * of the home screen.
+     *
+     * <p>The average purchase price per gram follows the average cost method:
+     * the total recorded purchase value of all ADD movements - converted to
+     * UAH at the current NBU exchange rate when recorded in a foreign account
+     * currency - divided by the total purchased weight, so withdrawals (and
+     * the prices recorded with them) never distort the average. The cost basis
+     * of the current holding is that average price times the currently held
+     * weight; the unrealized gain/loss is the difference between the current
+     * NBU value of the holding and this cost basis, in UAH and in percent.</p>
+     *
+     * <p>Only metals with a positive held weight are returned (fully withdrawn
+     * metal has no unrealized gain/loss). {@code costBasisUah} and the
+     * gain/loss fields are {@code null} when no purchase is recorded or an
+     * exchange rate is unavailable; the gain/loss fields are additionally
+     * {@code null} when the metal has no stored NBU accounting price.</p>
+     *
+     * @return one row per held metal (gold first), empty when no metal is held
+     */
+    List<MetalPerformanceDto> getMetalPerformance();
 }
