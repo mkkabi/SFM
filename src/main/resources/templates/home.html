@@ -95,6 +95,56 @@
             </div>
 
             <!-- ============================================== -->
+            <!--  PORTFOLIO ALLOCATION: doughnut chart           -->
+            <!--  Cash vs Deposits vs Metals, or by currency     -->
+            <!-- ============================================== -->
+            <div class="card border-0 shadow-sm bg-white mb-3" id="allocationCard">
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold">
+                        <i class="bi bi-pie-chart me-2 text-primary"></i>
+                        <span th:text="#{home.alloc.title}">Portfolio Allocation</span>
+                    </h6>
+                    <!-- Mode switcher: asset-type view <-> currency view -->
+                    <div class="btn-group btn-group-sm flex-wrap" role="group"
+                         th:attr="aria-label=#{home.alloc.modeGroup}" id="allocModeSwitch">
+                        <button type="button" class="btn btn-outline-primary active" data-mode="assets"
+                                aria-pressed="true" th:text="#{home.alloc.mode.assets}">By asset type</button>
+                        <button type="button" class="btn btn-outline-primary" data-mode="currency"
+                                aria-pressed="false" th:text="#{home.alloc.mode.currency}">By currency</button>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+
+                    <!-- Shown when there is nothing to allocate yet -->
+                    <div id="allocEmpty" class="text-center text-muted py-5" style="display: none;">
+                        <i class="bi bi-pie-chart fs-1"></i>
+                        <p class="mt-3 mb-0" th:text="#{home.alloc.empty}">Nothing to allocate yet &mdash; add a cash, deposit or precious metal account and the breakdown will appear here.</p>
+                    </div>
+
+                    <!-- Shown when the portfolio cannot be valued in UAH -->
+                    <div id="allocUnavailable" class="text-center text-muted py-5" style="display: none;">
+                        <i class="bi bi-exclamation-circle text-warning fs-1 d-block mb-2"></i>
+                        <p class="mb-0" th:text="#{home.alloc.ratesUnavailable}">NBU exchange rates are unavailable right now, so the portfolio cannot be converted to UAH for the breakdown.</p>
+                    </div>
+
+                    <div id="allocChartWrap" style="height: 320px; position: relative; display: none;">
+                        <canvas id="portfolioAllocationChart"></canvas>
+                    </div>
+
+                    <!-- Mode-dependent provenance note, filled by the script below -->
+                    <p class="small text-muted mt-3 mb-0" id="allocNote" style="display: none;">
+                        <i class="bi bi-info-circle me-1"></i><span id="allocNoteText"></span>
+                    </p>
+
+                    <!-- Shown in the asset view when a held metal has no stored NBU price -->
+                    <p class="small text-warning-emphasis mt-2 mb-0" id="allocMetalWarning" style="display: none;">
+                        <i class="bi bi-exclamation-circle me-1"></i>
+                        <span th:text="#{home.alloc.noMetalPrice}">The NBU accounting price of a held metal is unavailable, so the metals slice is missing from the breakdown.</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
             <!--  SAVINGS FUTURE VALUE PROJECTION               -->
             <!--  (per-currency bootstrap inflation estimate,   -->
             <!--   FV = PV / (1 + r)^n)                         -->
@@ -621,6 +671,10 @@
 <script th:inline="none" th:utext="'const inflationEstimate = ' + ${estimateJson} + ';'">
     const inflationEstimate = null;
 </script>
+<!-- Portfolio composition payload (cash / deposits / metals) for the allocation doughnut -->
+<script th:inline="none" th:utext="${allocationJson} != null ? 'const portfolioAllocation = ' + ${allocationJson} + ';' : 'const portfolioAllocation = null;'">
+    const portfolioAllocation = null;
+</script>
 
 <!-- Localized UI strings + small formatting helpers for the scripts below -->
 <script th:inline="javascript">
@@ -653,6 +707,15 @@
         metalNames: {
             XAU: /*[[#{home.metals.xau}]]*/ 'Gold',
             XAG: /*[[#{home.metals.xag}]]*/ 'Silver'
+        },
+        alloc: {
+            cash: /*[[#{home.alloc.legend.cash}]]*/ 'Cash',
+            deposits: /*[[#{home.alloc.legend.deposits}]]*/ 'Deposits',
+            metals: /*[[#{home.alloc.legend.metals}]]*/ 'Metals',
+            centerAssets: /*[[#{home.alloc.center.assets}]]*/ 'Total (all assets)',
+            centerMoney: /*[[#{home.alloc.center.money}]]*/ 'Money only',
+            noteAssets: /*[[#{home.alloc.note.assets}]]*/ 'Cash and deposit principal is converted to UAH at the official NBU rate; metals are valued at the current NBU accounting prices. Deposit interest is not included.',
+            noteCurrency: /*[[#{home.alloc.note.currency}]]*/ 'Money holdings per currency (cash + deposits) converted to UAH at the official NBU rate. Precious metals are not tied to a currency - see the By asset type view.'
         }
     };
 
@@ -1108,6 +1171,177 @@
                 els.empty.style.display = '';
                 switchEl.style.display = 'none';
             });
+    })();
+</script>
+
+<!-- Portfolio allocation doughnut: Cash vs Deposits vs Metals, or by currency -->
+<script type="text/javascript">
+    (function () {
+        const canvas = document.getElementById('portfolioAllocationChart');
+        if (!canvas || typeof Chart === 'undefined') {
+            return; // block not rendered or Chart.js missing - nothing to do
+        }
+
+        const payload = (typeof portfolioAllocation === 'object' && portfolioAllocation !== null)
+            ? portfolioAllocation : null;
+
+        const fmt = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtCompact = new Intl.NumberFormat(I18N.locale, {notation: 'compact', maximumFractionDigits: 1});
+        const UAH = '\u20B4';
+
+        const els = {
+            empty: document.getElementById('allocEmpty'),
+            unavailable: document.getElementById('allocUnavailable'),
+            wrap: document.getElementById('allocChartWrap'),
+            note: document.getElementById('allocNote'),
+            noteText: document.getElementById('allocNoteText'),
+            metalWarning: document.getElementById('allocMetalWarning'),
+            switchEl: document.getElementById('allocModeSwitch')
+        };
+
+        // Slice palette aligned with the Bootstrap colors used across the app:
+        // blue - cash (liquid), green - deposits (locked savings), gold - metals.
+        const ASSET_COLORS = {
+            cash: 'rgb(13, 110, 253)',
+            deposits: 'rgb(25, 135, 84)',
+            metals: 'rgb(255, 193, 7)'
+        };
+        const CURRENCY_COLORS = {
+            USD: 'rgb(25, 135, 84)',
+            EUR: 'rgb(111, 66, 193)',
+            UAH: 'rgb(13, 110, 253)'
+        };
+        const rgba = (rgb, alpha) => rgb.replace('rgb(', 'rgba(').replace(')', ', ' + alpha + ')');
+
+        let mode = 'assets';
+        let chart = null;
+        let centerLabel = '';
+        let centerValue = '';
+
+        // Draws the portfolio total in the middle of the doughnut.
+        const centerText = {
+            id: 'allocCenterText',
+            afterDraw(chartObj) {
+                const meta = chartObj.getDatasetMeta(0);
+                if (!meta.data || meta.data.length === 0) return;
+                const {x, y} = meta.data[0];
+                const ctx = chartObj.ctx;
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#6c757d';
+                ctx.font = '600 12px system-ui, sans-serif';
+                ctx.fillText(centerLabel, x, y - 13);
+                ctx.fillStyle = '#212529';
+                ctx.font = '700 16px system-ui, sans-serif';
+                ctx.fillText(centerValue, x, y + 11);
+                ctx.restore();
+            }
+        };
+
+        function showStates(which) {
+            els.empty.style.display = which === 'empty' ? '' : 'none';
+            els.unavailable.style.display = which === 'unavailable' ? '' : 'none';
+            els.wrap.style.display = which === 'chart' ? '' : 'none';
+            els.note.style.display = which === 'chart' ? '' : 'none';
+            els.metalWarning.style.display = (which === 'chart' && mode === 'assets'
+                && payload && payload.metalValueInUah == null) ? '' : 'none';
+        }
+
+        /** [label, value, color] slices of the active mode; zero/null slices dropped. */
+        function slices() {
+            if (mode === 'assets') {
+                return [
+                    [I18N.alloc.cash, payload.cashInUah, ASSET_COLORS.cash],
+                    [I18N.alloc.deposits, payload.depositsInUah, ASSET_COLORS.deposits],
+                    [I18N.alloc.metals, payload.metalValueInUah, ASSET_COLORS.metals]
+                ];
+            }
+            const perCurrency = payload.byCurrencyInUah || {};
+            return Object.entries(perCurrency)
+                .map(([code, value]) => [code, value, CURRENCY_COLORS[code] || 'rgb(108, 117, 125)']);
+        }
+
+        function render() {
+            const data = slices().filter((slice) => slice[1] != null && slice[1] > 0);
+
+            if (data.length === 0) {
+                showStates('empty');
+                return;
+            }
+
+            const total = data.reduce((sum, slice) => sum + slice[1], 0);
+            centerLabel = mode === 'assets' ? I18N.alloc.centerAssets : I18N.alloc.centerMoney;
+            centerValue = '\u2248 ' + fmt.format(total) + ' ' + UAH;
+            els.noteText.textContent = mode === 'assets' ? I18N.alloc.noteAssets : I18N.alloc.noteCurrency;
+
+            chart.data.labels = data.map((slice) => slice[0]);
+            chart.data.datasets[0].data = data.map((slice) => slice[1]);
+            chart.data.datasets[0].backgroundColor = data.map((slice) => rgba(slice[2], 0.85));
+            chart.data.datasets[0].borderColor = data.map((slice) => slice[2]);
+            chart.update();
+            showStates('chart');
+        }
+
+        chart = new Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    backgroundColor: [],
+                    borderColor: [],
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                cutout: '62%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {usePointStyle: true, padding: 16}
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(33, 37, 41, 0.95)',
+                        callbacks: {
+                            label: (item) => {
+                                const total = item.dataset.data.reduce((sum, v) => sum + v, 0);
+                                const share = total > 0
+                                    ? ' (' + (item.parsed / total * 100).toFixed(1) + '%)'
+                                    : '';
+                                return ' \u2248 ' + fmt.format(item.parsed) + ' ' + UAH + share;
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [centerText]
+        });
+
+        els.switchEl.querySelectorAll('button').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (button.dataset.mode === mode) return;
+                mode = button.dataset.mode;
+                els.switchEl.querySelectorAll('button').forEach((b) => {
+                    const active = b === button;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+                render();
+            });
+        });
+
+        // Initial state: payload missing (controller failure) -> "empty",
+        // money part not valued in UAH (rates unavailable) -> "unavailable".
+        if (!payload || payload.cashInUah == null || payload.depositsInUah == null) {
+            showStates(payload ? 'unavailable' : 'empty');
+        } else {
+            render();
+        }
     })();
 </script>
 

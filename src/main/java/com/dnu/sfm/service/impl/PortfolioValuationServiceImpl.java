@@ -1,9 +1,11 @@
 package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.MetalHoldingsDto;
+import com.dnu.sfm.dto.PortfolioAllocationDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.Currency;
+import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.model.MetalType;
 import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.model.PreciousMetalAccount;
@@ -130,6 +132,109 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
                 metalValueInUah,
                 LocalDate.now(),
                 accounts.size()
+        );
+    }
+
+    @Override
+    public PortfolioAllocationDto getPortfolioAllocation() {
+        List<Account> accounts = accountService.getAllAccounts();
+
+        // Principal per account class and currency, initialized with every
+        // currency of the Currency enum so the chart always receives a complete
+        // per-currency breakdown. Precious metal accounts are skipped: their
+        // weight is valued at the current NBU accounting prices below instead
+        // of the recorded purchase-time balances. Deposit interest is excluded
+        // as well (it lives in DepositAccount.accruedInterest, never in
+        // Account.balance).
+        Map<Currency, BigDecimal> cashByCurrency = new EnumMap<>(Currency.class);
+        Map<Currency, BigDecimal> depositsByCurrency = new EnumMap<>(Currency.class);
+        for (Currency currency : Currency.values()) {
+            cashByCurrency.put(currency, BigDecimal.ZERO);
+            depositsByCurrency.put(currency, BigDecimal.ZERO);
+        }
+        for (Account account : accounts) {
+            if (account instanceof PreciousMetalAccount
+                    || account.getCurrency() == null
+                    || account.getBalance() == null) {
+                continue;
+            }
+            Map<Currency, BigDecimal> target =
+                    account instanceof DepositAccount ? depositsByCurrency : cashByCurrency;
+            target.merge(account.getCurrency(), account.getBalance(), BigDecimal::add);
+        }
+
+        Map<Currency, BigDecimal> ratesToUah = new EnumMap<>(Currency.class);
+        ratesToUah.put(Currency.UAH, BigDecimal.ONE);
+
+        // Convert every part to UAH at the current NBU rates; stays null when
+        // the rates are unavailable so the chart can show its "unavailable"
+        // state instead of a misleading partial breakdown.
+        BigDecimal cashInUah = null;
+        BigDecimal depositsInUah = null;
+        Map<Currency, BigDecimal> byCurrencyInUah = null;
+        try {
+            LocalDate today = LocalDate.now();
+            Map<String, BigDecimal> effectiveRates = exchangeRateProviderService.getEffectiveRatesForDate(today);
+
+            // The provider guarantees a rate for every enum currency or throws,
+            // so a missing entry only means the API contract changed - treat it
+            // as "cannot value the portfolio" rather than skipping the currency.
+            BigDecimal cashSum = BigDecimal.ZERO;
+            BigDecimal depositSum = BigDecimal.ZERO;
+            Map<Currency, BigDecimal> converted = new EnumMap<>(Currency.class);
+            boolean allCurrenciesValued = true;
+            for (Currency currency : Currency.values()) {
+                BigDecimal rate;
+                if (currency == Currency.UAH) {
+                    rate = BigDecimal.ONE;
+                } else {
+                    rate = effectiveRates.get(currency.name());
+                }
+                if (rate == null) {
+                    allCurrenciesValued = false;
+                    break;
+                }
+                ratesToUah.put(currency, rate);
+                BigDecimal cashPart = cashByCurrency.get(currency)
+                        .multiply(rate).setScale(UAH_SCALE, RoundingMode.HALF_UP);
+                BigDecimal depositPart = depositsByCurrency.get(currency)
+                        .multiply(rate).setScale(UAH_SCALE, RoundingMode.HALF_UP);
+                converted.put(currency, cashPart.add(depositPart));
+                cashSum = cashSum.add(cashPart);
+                depositSum = depositSum.add(depositPart);
+            }
+
+            if (allCurrenciesValued) {
+                cashInUah = cashSum.setScale(UAH_SCALE, RoundingMode.HALF_UP);
+                depositsInUah = depositSum.setScale(UAH_SCALE, RoundingMode.HALF_UP);
+                byCurrencyInUah = converted;
+            } else {
+                log.warn("NBU rates are missing for at least one portfolio currency - allocation in UAH not available");
+            }
+        } catch (Exception ex) {
+            log.warn("Could not value portfolio allocation at current NBU rates: {}", ex.getMessage());
+        }
+
+        // Metal part of the allocation: same valuation the summary uses
+        // (null when a held metal has no stored accounting price).
+        BigDecimal metalValueInUah = currentMetalValueInUah();
+
+        // Grand total only when BOTH the money and the metal parts can be
+        // valued at the current official NBU rates/prices.
+        BigDecimal totalInUah = cashInUah != null && depositsInUah != null && metalValueInUah != null
+                ? cashInUah.add(depositsInUah).add(metalValueInUah).setScale(UAH_SCALE, RoundingMode.HALF_UP)
+                : null;
+
+        return new PortfolioAllocationDto(
+                cashByCurrency,
+                depositsByCurrency,
+                ratesToUah,
+                byCurrencyInUah,
+                cashInUah,
+                depositsInUah,
+                metalValueInUah,
+                totalInUah,
+                LocalDate.now()
         );
     }
 
