@@ -1,5 +1,6 @@
 package com.dnu.sfm.service.impl;
 
+import com.dnu.sfm.dto.MetalPurchaseAggregateDto;
 import com.dnu.sfm.dto.MetalTransactionDto;
 import com.dnu.sfm.dto.PreciousMetalAccountDto;
 import com.dnu.sfm.exception.AccountNotFoundException;
@@ -159,6 +160,13 @@ public class PreciousMetalAccountServiceImpl implements PreciousMetalAccountServ
                 .stream()
                 .map(MetalTransactionDto::from)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MetalPurchaseAggregateDto> aggregatePurchasesByMetalAndCurrency() {
+        return metalTransactionRepository
+                .aggregateMovementsByMetalAndCurrency(MetalTransactionType.ADD);
     }
 
     // ------------------------------------------------------------------

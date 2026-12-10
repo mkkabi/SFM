@@ -1,5 +1,6 @@
 package com.dnu.sfm.service;
 
+import com.dnu.sfm.dto.MetalPurchaseAggregateDto;
 import com.dnu.sfm.dto.MetalTransactionDto;
 import com.dnu.sfm.dto.PreciousMetalAccountDto;
 import com.dnu.sfm.model.AccountStatus;
@@ -83,5 +84,18 @@ public interface PreciousMetalAccountService {
      * Full metal movement history of one account, newest first.
      */
     List<MetalTransactionDto> getMetalTransactions(Long accountId);
+
+    /**
+     * Aggregates every ADD movement over all precious metal accounts per metal
+     * type and account currency: the total purchased weight (grams are
+     * currency-independent) and the total recorded purchase value in that
+     * currency. Feeds the average-cost basis of the home screen metal
+     * performance block; withdrawals are deliberately excluded, so prices
+     * recorded at withdrawal time can never distort the average purchase cost.
+     *
+     * @return one aggregate row per (metal type, account currency) pair that
+     *         has at least one ADD movement, empty when nothing was purchased
+     */
+    List<MetalPurchaseAggregateDto> aggregatePurchasesByMetalAndCurrency();
 
 }

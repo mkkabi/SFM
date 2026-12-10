@@ -1,5 +1,6 @@
 package com.dnu.sfm.service.impl;
 
+import com.dnu.sfm.dto.MetalPurchaseAggregateDto;
 import com.dnu.sfm.dto.MetalTransactionDto;
 import com.dnu.sfm.dto.PreciousMetalAccountDto;
 import com.dnu.sfm.exception.AccountNotFoundException;
@@ -331,5 +332,24 @@ class PreciousMetalAccountServiceImplTest {
         assertThatThrownBy(() -> service.getMetalTransactions(99L))
                 .isInstanceOf(AccountNotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    // ------------------------------------------------------------------
+    // Purchase aggregates (home screen metal performance block)
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("Purchase aggregates are read from the ADD-movement query")
+    void purchaseAggregatesDelegateToAddQuery() {
+        List<MetalPurchaseAggregateDto> aggregates = List.of(
+                new MetalPurchaseAggregateDto(MetalType.GOLD, Currency.USD,
+                        new BigDecimal("70.000"), new BigDecimal("4650.00")));
+        when(metalTransactionRepository.aggregateMovementsByMetalAndCurrency(MetalTransactionType.ADD))
+                .thenReturn(aggregates);
+
+        assertThat(service.aggregatePurchasesByMetalAndCurrency()).isSameAs(aggregates);
+        verify(metalTransactionRepository).aggregateMovementsByMetalAndCurrency(MetalTransactionType.ADD);
+        verify(metalTransactionRepository, never())
+                .aggregateMovementsByMetalAndCurrency(MetalTransactionType.WITHDRAW);
     }
 }
