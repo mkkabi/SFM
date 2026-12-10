@@ -98,6 +98,16 @@ public class HomeController {
             model.addAttribute("metalHoldings", Collections.emptyList());
         }
 
+        // Portfolio composition (cash / deposits / metals) for the allocation
+        // doughnut chart in the chart column of the home screen.
+        try {
+            model.addAttribute("allocationJson",
+                    objectMapper.writeValueAsString(portfolioValuationService.getPortfolioAllocation()));
+        } catch (Exception ex) {
+            log.warn("Failed to compute portfolio allocation: {}", ex.getMessage());
+            model.addAttribute("allocationJson", "null");
+        }
+
         Map<String, Double> balancesByCurrency = new LinkedHashMap<>();
         try {
             PortfolioSummaryDto summary = portfolioValuationService.getPortfolioSummary();
