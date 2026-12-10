@@ -1,6 +1,7 @@
 package com.dnu.sfm.service;
 
 import com.dnu.sfm.dto.MetalHoldingsDto;
+import com.dnu.sfm.dto.PortfolioAllocationDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 
 import java.util.List;
@@ -31,6 +32,26 @@ public interface PortfolioValuationService {
      *         held metal has no stored accounting price
      */
     PortfolioSummaryDto getPortfolioSummary();
+
+    /**
+     * Splits the portfolio principal between cash and deposit accounts per
+     * currency and values each part in UAH at the current NBU exchange rate;
+     * precious metal holdings are valued in UAH at the current NBU accounting
+     * prices per gram. Feeds the allocation doughnut chart on the home page.
+     *
+     * <p>The same principal-only rules as {@link #getPortfolioSummary()} apply:
+     * deposit accrued interest is never counted, and metal accounts are
+     * excluded from the money balances - their weight is valued at the current
+     * accounting prices instead.</p>
+     *
+     * @return the allocation snapshot; {@code cashInUah}, {@code depositsInUah}
+     *         and {@code byCurrencyInUah} are {@code null} when the NBU rate
+     *         could not be retrieved for at least one currency, and
+     *         {@code metalValueInUah} is {@code null} when a held metal has no
+     *         stored accounting price ({@code totalInUah} requires both parts
+     *         to be valuated)
+     */
+    PortfolioAllocationDto getPortfolioAllocation();
 
     /**
      * Sums the metal weight held across all precious metal accounts grouped by
