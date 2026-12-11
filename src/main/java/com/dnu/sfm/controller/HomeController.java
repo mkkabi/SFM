@@ -1,7 +1,6 @@
 package com.dnu.sfm.controller;
 
 
-import com.dnu.sfm.client.NbuExchangeRateClient;
 import com.dnu.sfm.config.DataInitializer;
 import com.dnu.sfm.dto.BalanceHistoryDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
@@ -38,7 +37,7 @@ public class HomeController {
 
     private static final Set<String> FEATURED_CURRENCIES = Set.of("USD", "EUR", "PLN", "GBP");
 
-    private final NbuExchangeRateClient nbuExchangeRateClient;
+    private final ExchangeRateProviderService exchangeRateProviderService;
     private final NbuMetalPriceService nbuMetalPriceService;
     private final PortfolioValuationService portfolioValuationService;
     private final InflationEstimateService inflationEstimateService;
@@ -55,20 +54,29 @@ public class HomeController {
     @GetMapping({"/", "home"})
     public String home(Model model) {
         LocalDate today = LocalDate.now();
+        LocalDate ratesDate = today;
         List<ExchangeRate> todayRates = Collections.emptyList();
 
         try {
-            List<ExchangeRate> allRates = nbuExchangeRateClient.getRatesForDate(today);
-            if (allRates != null) {
+            // Persistence-first: stored rates are served from the database; the
+            // NBU API is only hit when nothing usable is persisted, and the
+            // fetched sheet is stored for later reads.
+            List<ExchangeRate> allRates = exchangeRateProviderService.getFullRateSheetForDate(today);
+            if (!allRates.isEmpty()) {
                 todayRates = allRates.stream()
                         .filter(rate -> FEATURED_CURRENCIES.contains(rate.getCurrencyCode()))
                         .toList();
+
+                LocalDate effectiveDate = allRates.getFirst().getExchangeDate();
+                if (effectiveDate != null) {
+                    ratesDate = effectiveDate;
+                }
             }
         } catch (Exception ex) {
-            log.warn("Failed to fetch current NBU exchange rates: {}", ex.getMessage());
+            log.warn("Failed to load current NBU exchange rates: {}", ex.getMessage());
         }
 
-        model.addAttribute("ratesDate", today);
+        model.addAttribute("ratesDate", ratesDate);
         model.addAttribute("exchangeRates", todayRates);
 
         // NBU banking-metal accounting prices: keep the stored history current
