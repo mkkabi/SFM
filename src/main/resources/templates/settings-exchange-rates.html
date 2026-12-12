@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.settings.exchangeRates')}">
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+      <!-- Navigation / Back link -->
+      <div class="mb-3">
+        <a th:href="@{/}" class="text-decoration-none text-muted">
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backHome}">Back to Home</span>
+        </a>
+      </div>
+
+      <div class="card card-custom p-4 p-md-5">
+        <div class="d-flex align-items-center mb-4">
+          <div class="bg-primary text-white rounded-3 p-3 me-3">
+            <i class="bi bi-currency-exchange fs-3"></i>
+          </div>
+          <div>
+            <h3 class="mb-1 fw-bold" th:text="#{settings.exchangeRates.title}">Exchange Rates</h3>
+            <p class="text-muted mb-0" th:text="#{settings.exchangeRates.subtitle}">
+              Enter your own market buy and sell prices for every currency (UAH is the base currency), in UAH per one unit, and the rate date.
+            </p>
+          </div>
+        </div>
+
+        <!-- Flash messages raised by the controller -->
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+        <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+          <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}">Saved</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+        <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-circle-fill me-2"></i><span th:text="${warningMessage}">Warning</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+
+        <!-- Indicator: when the rates were last saved -->
+        <div th:if="${lastSavedAt != null}" class="text-muted small mb-3">
+          <i class="bi bi-clock-history me-1"></i>
+          <span th:text="#{settings.exchangeRates.lastSaved} + ' ' + ${#temporals.format(lastSavedAt, 'dd.MM.yyyy HH:mm')}">
+            Rates last saved: 12.12.2026 08:30
+          </span>
+        </div>
+
+        <!-- Form bound to the ExchangeRatesForm form-backing object -->
+        <form th:action="@{/settings/exchange-rates}" th:object="${form}" method="post" novalidate>
+
+          <!-- Global validation error alert (inside form context) -->
+          <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Validation error</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+          </div>
+
+          <!-- One editable buy/sell row per available currency (base UAH excluded) -->
+          <div class="p-3 rounded border bg-white mb-3"
+               th:each="row, stat : ${form.rows}">
+
+            <!-- Currency (fixed per row) -->
+            <div class="d-flex align-items-center mb-2">
+              <div class="currency-badge currency-badge-sm rounded-circle bg-light text-primary fw-bold d-flex align-items-center justify-content-center border me-2"
+                   th:text="${row.currency}">USD</div>
+              <span class="fw-bold text-dark"
+                    th:if="${row.currency != null}"
+                    th:text="#{${'currency.' + row.currency}}">USD - US Dollar ($)</span>
+              <small class="text-muted ms-2"
+                     th:if="${row.savedRateDate != null}"
+                     th:text="#{settings.exchangeRates.savedOn} + ' ' + ${#temporals.format(row.savedRateDate, 'dd.MM.yyyy')}">
+                saved on 10.12.2026
+              </small>
+            </div>
+
+                <div class="row g-3">
+                  <!-- Hidden binder for the currency of this indexed row -->
+                  <input type="hidden" th:field="*{rows[__${stat.index}__].currency}"/>
+
+                  <!-- Market buy price (leave empty to keep the saved one) -->
+                  <div class="col-md-5">
+                    <label class="form-label"
+                           th:for="${'buyPrice' + stat.index}"
+                           th:text="#{settings.exchangeRates.buyPrice}">Buy price</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-box-arrow-in-down-left"></i></span>
+                      <input type="number"
+                             step="0.000001"
+                             min="0.000001"
+                             th:id="${'buyPrice' + stat.index}"
+                             th:field="*{rows[__${stat.index}__].buyPrice}"
+                             class="form-control"
+                             th:errorclass="is-invalid"
+                             placeholder="0.000000">
+                    </div>
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('rows[' + stat.index + '].buyPrice')}"
+                         th:errors="*{rows[__${stat.index}__].buyPrice}">
+                      The buy price must be greater than zero.
+                    </div>
+                  </div>
+
+                  <!-- Market sell price (leave empty to keep the saved one) -->
+                  <div class="col-md-5">
+                    <label class="form-label"
+                           th:for="${'sellPrice' + stat.index}"
+                           th:text="#{settings.exchangeRates.sellPrice}">Sell price</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-box-arrow-up-right"></i></span>
+                      <input type="number"
+                             step="0.000001"
+                             min="0.000001"
+                             th:id="${'sellPrice' + stat.index}"
+                             th:field="*{rows[__${stat.index}__].sellPrice}"
+                             class="form-control"
+                             th:errorclass="is-invalid"
+                             placeholder="0.000000">
+                    </div>
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('rows[' + stat.index + '].sellPrice')}"
+                         th:errors="*{rows[__${stat.index}__].sellPrice}">
+                      The sell price must be greater than zero.
+                    </div>
+                  </div>
+
+                  <!-- Hint: what an empty field means + the currently saved rate -->
+                  <div class="col-md-2 d-flex align-items-center">
+                    <small class="text-muted">
+                      <span th:text="#{settings.exchangeRates.keepEmpty}">Leave empty to keep the saved rate.</span>
+                      <span th:if="${row.savedBuyPrice != null and row.savedSellPrice != null}"
+                            class="d-block"
+                            th:text="#{settings.exchangeRates.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedBuyPrice, 1, 'COMMA', 2, 'POINT')} + ' / ' + ${#numbers.formatDecimal(row.savedSellPrice, 1, 'COMMA', 2, 'POINT')}">
+                        Currently saved: 41.50 / 42.10
+                      </span>
+                    </small>
+                  </div>
+                </div>
+          </div>
+
+          <!-- Rate date (shared by all submitted rates) -->
+          <div class="row g-3 mt-0">
+            <div class="col-md-5">
+              <label for="rateDate" class="form-label">
+                <span th:text="#{settings.exchangeRates.rateDate}">Rate date</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                <input type="date"
+                       id="rateDate"
+                       th:field="*{rateDate}"
+                       class="form-control"
+                       th:errorclass="is-invalid">
+              </div>
+              <div class="form-text" th:text="#{settings.exchangeRates.rateDateHelp}">
+                The date the rates refer to (backdating allowed). Rates already stored for this date are updated.
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('rateDate')}" th:errors="*{rateDate}">
+                Please specify the rate date.
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-light border mt-3 mb-0" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            <span th:text="#{settings.exchangeRates.infoHelp}">
+              Market rates are your own quotes in UAH per one unit of the currency, kept separate from the official NBU rate sheet. Saving a rate for a date that already stores one updates that row in place - any other date appends a new row.
+            </span>
+          </div>
+
+          <hr class="my-4">
+
+          <!-- Actions -->
+          <div class="d-flex justify-content-end gap-2">
+            <a th:href="@{/}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{settings.exchangeRates.submit}">Save Rates</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+
+</body>
+</html>
