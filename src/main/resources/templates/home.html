@@ -687,6 +687,120 @@
             </div>
 
             <!-- ============================================== -->
+            <!--  METAL PERFORMANCE (YOUR PRICES): the same      -->
+            <!--  calculations driven by the prices the user     -->
+            <!--  entered in Settings -> Set Metal Prices        -->
+            <!-- ============================================== -->
+            <div class="card border-0 shadow-sm bg-white mb-3"
+                 th:if="${not #lists.isEmpty(metalPerformance)}">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="text-uppercase text-muted small fw-semibold mb-0">
+                            <i class="bi bi-tags text-warning me-1"></i> <span th:text="#{home.metalPerfUser.title}">Metal Performance (Your Prices)</span>
+                        </h6>
+                        <small class="text-muted text-end" th:if="${userPricesSavedAt != null}"
+                               th:text="#{home.metalPerfUser.saved} + ' ' + ${#temporals.format(userPricesSavedAt, 'dd.MM.yyyy HH:mm')}">
+                            Prices last saved: 12.12.2026 08:30
+                        </small>
+                    </div>
+
+                    <!-- Empty state: the user has not saved any price yet -->
+                    <div th:if="${!userPricesConfigured}" class="text-center py-3">
+                        <i class="bi bi-tags text-warning fs-5 d-block mb-1"></i>
+                        <span class="d-block text-dark" th:text="#{home.metalPerfUser.noPrices}">No metal prices saved yet.</span>
+                        <small class="text-muted d-block mb-2" th:text="#{home.metalPerfUser.noPricesHint}">
+                            Enter your own price per gram for every metal to value your holdings at your prices.
+                        </small>
+                        <a th:href="@{/settings/metal-prices}" class="btn btn-sm btn-warning">
+                            <i class="bi bi-pencil-square me-1"></i> <span th:text="#{home.metalPerfUser.enterPrices}">Enter prices</span>
+                        </a>
+                    </div>
+
+                    <!-- Rows: one per held metal, valued at the latest saved user price -->
+                    <div class="vstack gap-2" th:if="${userPricesConfigured}">
+                        <div th:each="perf : ${userMetalPerformance}"
+                             th:with="hasPrice=${perf.pricePerGram != null},
+                                      symbol=${perf.priceCurrency != null ? (perf.priceCurrency.name() == 'USD' ? '$' : (perf.priceCurrency.name() == 'EUR' ? '&euro;' : '&#8372;')) : ''},
+                                      gain=${perf.unrealizedGainLoss != null and perf.unrealizedGainLoss.signum() > 0},
+                                      loss=${perf.unrealizedGainLoss != null and perf.unrealizedGainLoss.signum() < 0},
+                                      plColor=${gain ? 'text-success-emphasis' : (loss ? 'text-danger-emphasis' : 'text-muted')}"
+                             class="p-2 rounded border bg-white">
+                            <!-- Metal + weight on the left, unrealized gain/loss on the right -->
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="d-flex align-items-center">
+                                    <div class="currency-badge currency-badge-sm rounded-circle bg-light text-warning fw-bold d-flex align-items-center justify-content-center border me-3"
+                                         th:text="${perf.valCode}">XAU</div>
+                                    <div>
+                                        <span class="fw-bold d-block text-dark"
+                                              th:text="${#messages.msgOrNull('home.metals.' + #strings.toLowerCase(perf.valCode))} ?: ${perf.metalType.displayName}">Gold</span>
+                                        <small class="text-muted">
+                                            <span th:text="#{home.byCurrency.metal.weight}">Weight:</span>
+                                            <span class="text-dark"
+                                                  th:text="${#numbers.formatDecimal(perf.totalWeightGrams, 1, 'COMMA', 3, 'POINT')} + ' g'">0.000 g</span>
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="text-end" th:if="${hasPrice}">
+                                    <small class="text-muted d-block" th:text="#{home.metalPerfUser.unrealized}">Unrealized gain/loss</small>
+                                    <span class="fs-6 fw-bold d-block"
+                                          th:if="${perf.unrealizedGainLoss != null}"
+                                          th:classappend="${plColor}"
+                                          th:text="${gain ? '+' : ''} + ${#numbers.formatDecimal(perf.unrealizedGainLoss, 1, 'COMMA', 2, 'POINT')} + ' ' + ${symbol}">+1,234.00 $</span>
+                                    <small class="fw-semibold"
+                                           th:if="${perf.unrealizedGainLossPercent != null}"
+                                           th:classappend="${plColor}"
+                                           th:text="'(' + ${gain ? '+' : ''} + ${#numbers.formatDecimal(perf.unrealizedGainLossPercent, 1, 'COMMA', 2, 'POINT')} + '%)'">(+12.34%)</small>
+                                    <small class="text-warning-emphasis d-block"
+                                           th:if="${perf.unrealizedGainLoss == null}">
+                                        <i class="bi bi-exclamation-circle me-1"></i><span th:text="#{home.metalPerfUser.noCost}">Purchase data unavailable</span>
+                                    </small>
+                                </div>
+                                <div class="text-end" th:if="${!hasPrice}">
+                                    <small class="text-warning-emphasis d-block">
+                                        <i class="bi bi-exclamation-circle me-1"></i><span th:text="#{home.metalPerfUser.noPriceForMetal}">No price entered for this metal yet.</span>
+                                    </small>
+                                    <a th:href="@{/settings/metal-prices}" class="small"
+                                       th:text="#{home.metalPerfUser.enterPrices}">Enter prices</a>
+                                </div>
+                            </div>
+                            <!-- Your price (with its date of entry) + cost basis vs current value, in the price currency -->
+                            <div class="d-flex justify-content-between align-items-center mt-1 small" th:if="${hasPrice}">
+                                <small class="text-muted">
+                                    <span th:text="#{home.metalPerfUser.yourPrice} + ' ' + ${#numbers.formatDecimal(perf.pricePerGram, 1, 'COMMA', 4, 'POINT')} + ' ' + ${symbol} + '/g'">
+                                        Your price: 2,900.0000 $/g
+                                    </span>
+                                    <span th:if="${perf.priceEntryDate != null}"
+                                          th:text="' &middot; ' + #{home.metalPerfUser.asOf} + ' ' + ${#temporals.format(perf.priceEntryDate, 'dd.MM.yyyy')}">
+                                        &middot; as of 10.12.2026
+                                    </span>
+                                </small>
+                                <small class="text-muted"
+                                       th:if="${perf.costBasis != null and perf.currentValue != null}"
+                                       th:text="#{home.metalPerfUser.costBasis} + ' ' + ${#numbers.formatDecimal(perf.costBasis, 1, 'COMMA', 2, 'POINT')} + ' ' + ${symbol} + ' &middot; ' + #{home.metalPerfUser.current} + ' ' + ${#numbers.formatDecimal(perf.currentValue, 1, 'COMMA', 2, 'POINT')} + ' ' + ${symbol}">
+                                    Cost basis: 1,234.00 $ &middot; Current value: 2,345.00 $
+                                </small>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 small"
+                                 th:if="${hasPrice and perf.avgPurchasePricePerGram != null}">
+                                <small class="text-muted"
+                                       th:text="#{home.metalPerfUser.avgCost} + ' ' + ${#numbers.formatDecimal(perf.avgPurchasePricePerGram, 1, 'COMMA', 2, 'POINT')} + ' ' + ${symbol} + '/g'">
+                                    Avg. cost: 2,756.79 $/g
+                                </small>
+                                <small class="text-warning-emphasis"
+                                       th:if="${perf.costConverted}"
+                                       th:text="#{home.metalPerfUser.converted}">foreign-currency purchases converted at the current NBU rate</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <small class="text-muted d-block mt-2">
+                        <i class="bi bi-info-circle me-1"></i>
+                        <span th:text="#{home.metalPerfUser.note}">Your holding is valued at the latest price you saved in Settings, and the unrealized gain/loss is shown in the currency that price was provided in. No currency conversion is applied when the purchase price per gram was recorded in the same currency; purchases in another currency are converted at the current NBU rate.</span>
+                    </small>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
             <!--  QUICK SUMMARY (what the app can do)           -->
             <!-- ============================================== -->
 <!--            <div class="card border-0 shadow-sm bg-white">-->

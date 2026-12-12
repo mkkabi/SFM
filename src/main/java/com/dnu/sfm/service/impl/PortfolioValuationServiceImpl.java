@@ -2,6 +2,7 @@ package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.MetalHoldingsDto;
 import com.dnu.sfm.dto.MetalPerformanceDto;
+import com.dnu.sfm.dto.MetalPerformanceUserDto;
 import com.dnu.sfm.dto.MetalPurchaseAggregateDto;
 import com.dnu.sfm.dto.PortfolioAllocationDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
@@ -11,11 +12,13 @@ import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.model.MetalType;
 import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.model.PreciousMetalAccount;
+import com.dnu.sfm.model.UserMetalPrice;
 import com.dnu.sfm.service.AccountService;
 import com.dnu.sfm.service.ExchangeRateProviderService;
 import com.dnu.sfm.service.NbuMetalPriceService;
 import com.dnu.sfm.service.PortfolioValuationService;
 import com.dnu.sfm.service.PreciousMetalAccountService;
+import com.dnu.sfm.service.UserMetalPriceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -57,10 +60,18 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
     /** Scale of the unrealized gain/loss percentage. */
     private static final int PERCENT_SCALE = 2;
 
+    /**
+     * Scale of the intermediate cross-rate conversion of foreign-currency
+     * purchase costs into the user's price currency (far above the 4-decimal
+     * price precision, so rounding never becomes visible in the results).
+     */
+    private static final int CONVERSION_SCALE = 10;
+
     private final AccountService accountService;
     private final ExchangeRateProviderService exchangeRateProviderService;
     private final PreciousMetalAccountService preciousMetalAccountService;
     private final NbuMetalPriceService nbuMetalPriceService;
+    private final UserMetalPriceService userMetalPriceService;
 
     @Override
     public PortfolioSummaryDto getPortfolioSummary() {
@@ -467,5 +478,190 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
             ));
         }
         return performance;
+    }
+
+    @Override
+    public List<MetalPerformanceUserDto> getMetalPerformanceWithUserPrices() {
+        // Weight of every held metal (gold first) - the same basis the
+        // NBU-driven performance block uses.
+        List<MetalHoldingsDto> holdings = getMetalHoldings();
+        if (holdings.isEmpty()) {
+            return List.of();
+        }
+
+        // Latest user-entered price of every metal (newest date of entry).
+        // A failure leaves the map empty so the block degrades to the
+        // "please enter your prices" state instead of an error page.
+        Map<MetalType, UserMetalPrice> userPriceByMetal = new EnumMap<>(MetalType.class);
+        try {
+            for (UserMetalPrice price : userMetalPriceService.getLatestPrices()) {
+                if (price != null && price.getMetalType() != null) {
+                    userPriceByMetal.putIfAbsent(price.getMetalType(), price);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Could not load user metal prices: {}", ex.getMessage());
+        }
+
+        // Current NBU exchange rates, used ONLY to convert purchase costs
+        // recorded in a currency other than the user's price currency; the
+        // valuation itself always happens in the price currency.
+        Map<Currency, BigDecimal> ratesToUah = new EnumMap<>(Currency.class);
+        ratesToUah.put(Currency.UAH, BigDecimal.ONE);
+        try {
+            Map<String, BigDecimal> effectiveRates =
+                    exchangeRateProviderService.getEffectiveRatesForDate(LocalDate.now());
+            for (Currency currency : Currency.values()) {
+                if (currency != Currency.UAH) {
+                    BigDecimal rate = effectiveRates.get(currency.name());
+                    if (rate != null) {
+                        ratesToUah.put(currency, rate);
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Could not load NBU exchange rates for the user-price cost basis: {}", ex.getMessage());
+        }
+
+        // Purchases aggregated per metal and account currency (ADD movements
+        // only) - the same source the NBU-driven block averages over.
+        Map<MetalType, BigDecimal> purchasedWeightByMetal = new EnumMap<>(MetalType.class);
+        Map<MetalType, Map<Currency, BigDecimal>> purchasedValueByMetal = new EnumMap<>(MetalType.class);
+        try {
+            for (MetalPurchaseAggregateDto aggregate :
+                    preciousMetalAccountService.aggregatePurchasesByMetalAndCurrency()) {
+                if (aggregate == null || aggregate.metalType() == null || aggregate.currency() == null) {
+                    continue;
+                }
+                purchasedWeightByMetal.merge(aggregate.metalType(),
+                        aggregate.totalWeightGrams() != null ? aggregate.totalWeightGrams() : BigDecimal.ZERO,
+                        BigDecimal::add);
+                purchasedValueByMetal
+                        .computeIfAbsent(aggregate.metalType(), metal -> new EnumMap<>(Currency.class))
+                        .merge(aggregate.currency(),
+                                aggregate.totalValue() != null ? aggregate.totalValue() : BigDecimal.ZERO,
+                                BigDecimal::add);
+            }
+        } catch (Exception ex) {
+            log.warn("Could not aggregate metal purchases for the user-price cost basis: {}", ex.getMessage());
+            purchasedWeightByMetal.clear();
+            purchasedValueByMetal.clear();
+        }
+
+        List<MetalPerformanceUserDto> performance = new ArrayList<>();
+        for (MetalHoldingsDto holding : holdings) {
+            BigDecimal weight = holding.totalWeightGrams();
+
+            // Fully withdrawn metal has no unrealized gain/loss.
+            if (weight == null || weight.signum() <= 0) {
+                continue;
+            }
+
+            UserMetalPrice userPrice = userPriceByMetal.get(holding.metalType());
+            if (userPrice == null
+                    || userPrice.getPricePerGram() == null
+                    || userPrice.getPricePerGram().signum() <= 0
+                    || userPrice.getCurrency() == null) {
+                // No price entered for this metal yet: the view asks the
+                // user to set one in Settings -> Set Metal Prices.
+                performance.add(MetalPerformanceUserDto.withoutPrice(
+                        holding.metalType(), holding.valCode(), weight));
+                continue;
+            }
+
+            Currency priceCurrency = userPrice.getCurrency();
+            BigDecimal pricePerGram = userPrice.getPricePerGram();
+
+            // Average purchase price per gram in the price currency (average
+            // cost method): purchases recorded in the same currency count
+            // as-is - no conversion - while foreign-currency purchases are
+            // converted at the current NBU rate before averaging.
+            BigDecimal avgPurchasePricePerGram = null;
+            boolean costConverted = false;
+            Map<Currency, BigDecimal> valuesByCurrency =
+                    purchasedValueByMetal.get(holding.metalType());
+            BigDecimal purchasedWeight = purchasedWeightByMetal.get(holding.metalType());
+            if (valuesByCurrency != null && purchasedWeight != null && purchasedWeight.signum() > 0) {
+                BigDecimal totalPurchaseValue = BigDecimal.ZERO;
+                boolean convertible = true;
+                for (Map.Entry<Currency, BigDecimal> purchaseValue : valuesByCurrency.entrySet()) {
+                    BigDecimal convertedValue = convertToCurrency(
+                            purchaseValue.getValue(), purchaseValue.getKey(), priceCurrency, ratesToUah);
+                    if (convertedValue == null) {
+                        convertible = false;
+                        break;
+                    }
+                    if (purchaseValue.getKey() != priceCurrency) {
+                        costConverted = true;
+                    }
+                    totalPurchaseValue = totalPurchaseValue.add(convertedValue);
+                }
+                if (convertible) {
+                    avgPurchasePricePerGram = totalPurchaseValue
+                            .divide(purchasedWeight, PRICE_SCALE, RoundingMode.HALF_UP);
+                } else {
+                    log.warn("NBU exchange rate is missing for a {} purchase currency - cost basis in {} not available",
+                            holding.metalType(), priceCurrency);
+                }
+            }
+
+            // Cost basis of the currently held grams and the unrealized
+            // gain/loss of the user-price valuation over it, in the price
+            // currency and in percent.
+            BigDecimal costBasis = avgPurchasePricePerGram != null
+                    ? avgPurchasePricePerGram.multiply(weight).setScale(UAH_SCALE, RoundingMode.HALF_UP)
+                    : null;
+            BigDecimal currentValue = weight.multiply(pricePerGram)
+                    .setScale(UAH_SCALE, RoundingMode.HALF_UP);
+            BigDecimal gainLoss = costBasis != null
+                    ? currentValue.subtract(costBasis)
+                    : null;
+            BigDecimal gainLossPercent = gainLoss != null && costBasis.signum() > 0
+                    ? gainLoss.multiply(BigDecimal.valueOf(100))
+                        .divide(costBasis, PERCENT_SCALE, RoundingMode.HALF_UP)
+                    : null;
+
+            performance.add(new MetalPerformanceUserDto(
+                    holding.metalType(),
+                    holding.valCode(),
+                    weight,
+                    priceCurrency,
+                    pricePerGram,
+                    userPrice.getEntryDate(),
+                    userPrice.getSavedAt(),
+                    avgPurchasePricePerGram,
+                    costBasis,
+                    currentValue,
+                    gainLoss,
+                    gainLossPercent,
+                    costConverted
+            ));
+        }
+        return performance;
+    }
+
+    /**
+     * Converts a purchase value into the currency of the user's price. Same
+     * currency: returned unchanged (no conversion). Different currency:
+     * converted through the current NBU rates (rate of the purchase currency
+     * over the rate of the price currency, both expressed in UAH), or
+     * {@code null} when a needed rate is unavailable.
+     */
+    private static BigDecimal convertToCurrency(BigDecimal value,
+                                                Currency from,
+                                                Currency to,
+                                                Map<Currency, BigDecimal> ratesToUah) {
+        if (value == null || from == null || to == null) {
+            return null;
+        }
+        if (from == to) {
+            return value; // same currency as the user price: no conversion needed
+        }
+        BigDecimal rateFrom = ratesToUah.get(from);
+        BigDecimal rateTo = ratesToUah.get(to);
+        if (rateFrom == null || rateTo == null || rateTo.signum() == 0) {
+            return null;
+        }
+        return value.multiply(rateFrom).divide(rateTo, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
     }
 }

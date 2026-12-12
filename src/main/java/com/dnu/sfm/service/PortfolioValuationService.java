@@ -2,6 +2,7 @@ package com.dnu.sfm.service;
 
 import com.dnu.sfm.dto.MetalHoldingsDto;
 import com.dnu.sfm.dto.MetalPerformanceDto;
+import com.dnu.sfm.dto.MetalPerformanceUserDto;
 import com.dnu.sfm.dto.PortfolioAllocationDto;
 import com.dnu.sfm.dto.PortfolioSummaryDto;
 
@@ -91,4 +92,29 @@ public interface PortfolioValuationService {
      * @return one row per held metal (gold first), empty when no metal is held
      */
     List<MetalPerformanceDto> getMetalPerformance();
+
+    /**
+     * The same calculations as {@link #getMetalPerformance()}, but driven by
+     * the prices the user entered in "Settings &rarr; Set Metal Prices", for
+     * the "Metal Performance (Your Prices)" block of the home screen.
+     *
+     * <p>The holding is valued at the latest saved user price per gram - the
+     * row with the newest date of entry - and the unrealized gain/loss is
+     * reported in the very currency that price was provided in. The average
+     * purchase price per gram (average cost method over the recorded ADD
+     * movements) is likewise expressed in that currency: purchases recorded
+     * in the same currency are taken as-is with no conversion, purchases in a
+     * different currency are converted at the current NBU exchange rate
+     * before averaging.</p>
+     *
+     * <p>One row is returned per held metal (positive weight, gold first).
+     * When the user has not entered a price for a metal, that row carries
+     * only the identification and weight ({@code pricePerGram} is
+     * {@code null}), so the view can ask the user to enter the price. The
+     * cost/gain figures are additionally {@code null} when no purchase is
+     * recorded or a needed exchange rate is unavailable.</p>
+     *
+     * @return one row per held metal (gold first), empty when no metal is held
+     */
+    List<MetalPerformanceUserDto> getMetalPerformanceWithUserPrices();
 }
