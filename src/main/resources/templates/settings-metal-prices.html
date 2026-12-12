@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.settings.metalPrices')}">
+</head>
+
+<body>
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+
+      <!-- Navigation / Back link -->
+      <div class="mb-3">
+        <a th:href="@{/}" class="text-decoration-none text-muted">
+          <i class="bi bi-arrow-left"></i> <span th:text="#{common.backHome}">Back to Home</span>
+        </a>
+      </div>
+
+      <div class="card card-custom p-4 p-md-5">
+        <div class="d-flex align-items-center mb-4">
+          <div class="bg-warning text-dark rounded-3 p-3 me-3">
+            <i class="bi bi-tags fs-3"></i>
+          </div>
+          <div>
+            <h3 class="mb-1 fw-bold" th:text="#{settings.metalPrices.title}">Set Metal Prices</h3>
+            <p class="text-muted mb-0" th:text="#{settings.metalPrices.subtitle}">
+              Enter your own price per gram for every metal, the currency it is denominated in and the date of entry.
+            </p>
+          </div>
+        </div>
+
+        <!-- Flash messages raised by the controller -->
+        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+        <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+          <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}">Saved</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+        <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show" role="alert">
+          <i class="bi bi-exclamation-circle-fill me-2"></i><span th:text="${warningMessage}">Warning</span>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+        </div>
+
+        <!-- Indicator: when the prices were last saved -->
+        <div th:if="${lastSavedAt != null}" class="text-muted small mb-3">
+          <i class="bi bi-clock-history me-1"></i>
+          <span th:text="#{settings.metalPrices.lastSaved} + ' ' + ${#temporals.format(lastSavedAt, 'dd.MM.yyyy HH:mm')}">
+            Prices last saved: 12.12.2026 08:30
+          </span>
+        </div>
+
+        <!-- Form bound to the MetalPricesForm form-backing object -->
+        <form th:action="@{/settings/metal-prices}" th:object="${form}" method="post" novalidate>
+
+          <!-- Global validation error alert (inside form context) -->
+          <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div th:each="err : ${#fields.globalErrors()}" th:text="${err}">Validation error</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+          </div>
+
+          <!-- One editable price/currency row per metal of MetalType -->
+          <div class="p-3 rounded border bg-white mb-3"
+               th:each="row, stat : ${form.rows}">
+
+            <!-- Metal (fixed per row) -->
+            <div class="d-flex align-items-center mb-2">
+              <div class="currency-badge currency-badge-sm rounded-circle bg-light text-warning fw-bold d-flex align-items-center justify-content-center border me-2"
+                   th:text="${row.metalType != null ? metalValCodes[row.metalType] : ''}">XAU</div>
+              <span class="fw-bold text-dark"
+                    th:if="${row.metalType != null}"
+                    th:text="#{${'common.type.' + #strings.toLowerCase(row.metalType)}}">Gold</span>
+              <small class="text-muted ms-2"
+                     th:if="${row.savedEntryDate != null}"
+                     th:text="#{settings.metalPrices.savedOn} + ' ' + ${#temporals.format(row.savedEntryDate, 'dd.MM.yyyy')}">
+                saved on 10.12.2026
+              </small>
+            </div>
+
+                <div class="row g-3">
+                  <!-- Hidden binder for the metal of this indexed row -->
+                  <input type="hidden" th:field="*{rows[__${stat.index}__].metalType}"/>
+
+                  <!-- Price per gram (leave empty to keep the saved one) -->
+                  <div class="col-md-5">
+                    <label class="form-label"
+                           th:for="${'pricePerGram' + stat.index}"
+                           th:text="#{settings.metalPrices.pricePerGram}">Price per gram</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                      <input type="number"
+                             step="0.0001"
+                             min="0.0001"
+                             th:id="${'pricePerGram' + stat.index}"
+                             th:field="*{rows[__${stat.index}__].pricePerGram}"
+                             class="form-control"
+                             th:errorclass="is-invalid"
+                             placeholder="0.0000">
+                    </div>
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('rows[' + stat.index + '].pricePerGram')}"
+                         th:errors="*{rows[__${stat.index}__].pricePerGram}">
+                      The price must be greater than zero.
+                    </div>
+                  </div>
+
+                  <!-- Currency of the price -->
+                  <div class="col-md-3">
+                    <label class="form-label"
+                           th:for="${'currency' + stat.index}"
+                           th:text="#{settings.metalPrices.currency}">Currency</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-currency-exchange"></i></span>
+                      <select th:id="${'currency' + stat.index}"
+                              th:field="*{rows[__${stat.index}__].currency}"
+                              class="form-select"
+                              th:errorclass="is-invalid">
+                        <option th:each="c : ${T(com.dnu.sfm.model.Currency).values()}"
+                                th:value="${c}"
+                                th:text="${c}">USD</option>
+                      </select>
+                    </div>
+                    <div class="invalid-feedback"
+                         th:if="${#fields.hasErrors('rows[' + stat.index + '].currency')}"
+                         th:errors="*{rows[__${stat.index}__].currency}">
+                      Please choose a currency.
+                    </div>
+                  </div>
+
+                  <!-- Hint: what an empty field means + the currently saved price -->
+                  <div class="col-md-4 d-flex align-items-center">
+                    <small class="text-muted">
+                      <span th:text="#{settings.metalPrices.keepEmpty}">Leave empty to keep the saved price.</span>
+                      <span th:if="${row.savedPricePerGram != null and row.savedCurrency != null}"
+                            class="d-block"
+                            th:text="#{settings.metalPrices.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedPricePerGram, 1, 'COMMA', 4, 'POINT')} + ' ' + ${row.savedCurrency}">
+                        Currently saved: 2,900.0000 USD
+                      </span>
+                    </small>
+                  </div>
+                </div>
+          </div>
+
+          <!-- Date of entry (shared by all submitted prices) -->
+          <div class="row g-3 mt-0">
+            <div class="col-md-5">
+              <label for="entryDate" class="form-label">
+                <span th:text="#{settings.metalPrices.entryDate}">Date of entry</span> <span class="text-danger">*</span>
+              </label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                <input type="date"
+                       id="entryDate"
+                       th:field="*{entryDate}"
+                       class="form-control"
+                       th:errorclass="is-invalid">
+              </div>
+              <div class="form-text" th:text="#{settings.metalPrices.entryDateHelp}">
+                The date the prices refer to (backdating allowed).
+              </div>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('entryDate')}" th:errors="*{entryDate}">
+                Please specify the date of entry.
+              </div>
+            </div>
+          </div>
+
+          <div class="alert alert-light border mt-3 mb-0" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            <span th:text="#{settings.metalPrices.infoHelp}">
+              The latest saved price of every metal drives the "Metal Performance (Your Prices)" block on the home screen: the unrealized gain/loss is computed in the currency the price was provided in - no conversion is applied when the purchase price per gram was recorded in the same currency.
+            </span>
+          </div>
+
+          <hr class="my-4">
+
+          <!-- Actions -->
+          <div class="d-flex justify-content-end gap-2">
+            <a th:href="@{/}" class="btn btn-outline-secondary px-4" th:text="#{common.cancel}">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i> <span th:text="#{settings.metalPrices.submit}">Save Prices</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+
+</body>
+</html>

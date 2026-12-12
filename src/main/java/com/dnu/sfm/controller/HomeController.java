@@ -42,6 +42,7 @@ public class HomeController {
     private final PortfolioValuationService portfolioValuationService;
     private final InflationEstimateService inflationEstimateService;
     private final BalanceHistoryService balanceHistoryService;
+    private final UserMetalPriceService userMetalPriceService;
     private final ObjectMapper objectMapper;
 
     private final AccountRepository accountRepository;
@@ -114,6 +115,28 @@ public class HomeController {
         } catch (Exception ex) {
             log.warn("Failed to compute metal performance: {}", ex.getMessage());
             model.addAttribute("metalPerformance", Collections.emptyList());
+        }
+
+        // The same calculations driven by the prices the user entered in
+        // "Settings -> Set Metal Prices": the holding is valued at the latest
+        // saved user price per gram and the unrealized gain/loss is reported
+        // in the currency that price was provided in. "userPricesConfigured"
+        // switches the block to its "please enter your prices" prompt, and
+        // "userPricesSavedAt" is the date the prices were last saved.
+        boolean userPricesConfigured = false;
+        try {
+            model.addAttribute("userMetalPerformance",
+                    portfolioValuationService.getMetalPerformanceWithUserPrices());
+            userPricesConfigured = userMetalPriceService.hasAnyPrices();
+        } catch (Exception ex) {
+            log.warn("Failed to compute user-price metal performance: {}", ex.getMessage());
+            model.addAttribute("userMetalPerformance", Collections.emptyList());
+        }
+        model.addAttribute("userPricesConfigured", userPricesConfigured);
+        try {
+            model.addAttribute("userPricesSavedAt", userMetalPriceService.findLastSavedAt().orElse(null));
+        } catch (Exception ex) {
+            log.warn("Failed to load the user prices save date: {}", ex.getMessage());
         }
 
         // Portfolio composition (cash / deposits / metals) for the allocation
