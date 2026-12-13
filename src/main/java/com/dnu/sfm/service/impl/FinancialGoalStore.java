@@ -1,6 +1,7 @@
 package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.FinancialGoalFormDto;
+import com.dnu.sfm.dto.GoalAllocationRowDto;
 import com.dnu.sfm.exception.GoalNotFoundException;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.FinancialGoal;
@@ -86,20 +87,20 @@ public class FinancialGoalStore {
     public FinancialGoal createGoal(FinancialGoalFormDto form) {
         requireForm(form);
         LocalDate today = LocalDate.now();
-        if (!form.targetDate().isAfter(today)) {
+        if (!form.getTargetDate().isAfter(today)) {
             throw new IllegalArgumentException(
                     "Target date must be strictly after today - a new goal needs a future deadline.");
         }
 
         FinancialGoal goal = new FinancialGoal(
-                form.name().trim(),
-                trimmedDescription(form.description()),
-                form.targetAmountToday(),
-                form.currency(),
+                form.getName().trim(),
+                trimmedDescription(form.getDescription()),
+                form.getTargetAmountToday(),
+                form.getCurrency(),
                 today,
-                form.targetDate());
-        goal.setStatus(form.status() != null ? form.status() : GoalStatus.ACTIVE);
-        for (GoalAccountAllocation allocation : buildPlannedAllocations(goal, form.allocations(), Map.of())) {
+                form.getTargetDate());
+        goal.setStatus(form.getStatus() != null ? form.getStatus() : GoalStatus.ACTIVE);
+        for (GoalAccountAllocation allocation : buildPlannedAllocations(goal, form.getAllocations(), Map.of())) {
             goal.addAllocation(allocation);
         }
 
@@ -131,7 +132,7 @@ public class FinancialGoalStore {
         requireForm(form);
         FinancialGoal goal = goalRepository.findByIdWithAllocations(id)
                 .orElseThrow(() -> new GoalNotFoundException(id));
-        if (!form.targetDate().isAfter(goal.getCreatedAt())) {
+        if (!form.getTargetDate().isAfter(goal.getCreatedAt())) {
             throw new IllegalArgumentException(
                     "Target date must be strictly after the goal's creation date (" + goal.getCreatedAt() + ").");
         }
@@ -147,7 +148,7 @@ public class FinancialGoalStore {
         // Validate everything first - the queries below must run before any
         // entity mutation reaches the persistence context's flush queue.
         List<GoalAccountAllocation> planned =
-                buildPlannedAllocations(goal, form.allocations(), ownPercentByAccount);
+                buildPlannedAllocations(goal, form.getAllocations(), ownPercentByAccount);
 
         for (GoalAccountAllocation existing : List.copyOf(goal.getAllocations())) {
             goal.removeAllocation(existing);
@@ -156,13 +157,13 @@ public class FinancialGoalStore {
             goal.addAllocation(allocation);
         }
 
-        goal.setName(form.name().trim());
-        goal.setDescription(trimmedDescription(form.description()));
-        goal.setTargetAmountToday(form.targetAmountToday());
-        goal.setCurrency(form.currency());
-        goal.setTargetDate(form.targetDate());
-        if (form.status() != null) {
-            goal.setStatus(form.status());
+        goal.setName(form.getName().trim());
+        goal.setDescription(trimmedDescription(form.getDescription()));
+        goal.setTargetAmountToday(form.getTargetAmountToday());
+        goal.setCurrency(form.getCurrency());
+        goal.setTargetDate(form.getTargetDate());
+        if (form.getStatus() != null) {
+            goal.setStatus(form.getStatus());
         }
 
         FinancialGoal saved = goalRepository.save(goal);
@@ -206,7 +207,7 @@ public class FinancialGoalStore {
      *         the account
      */
     private List<GoalAccountAllocation> buildPlannedAllocations(FinancialGoal goal,
-            List<FinancialGoalFormDto.AccountAllocationInput> inputs,
+            List<GoalAllocationRowDto> inputs,
             Map<Long, BigDecimal> ownPercentByAccount) {
         List<GoalAccountAllocation> planned = new ArrayList<>();
         if (inputs == null || inputs.isEmpty()) {
@@ -214,16 +215,16 @@ public class FinancialGoalStore {
         }
 
         Set<Long> seenAccounts = new HashSet<>();
-        for (FinancialGoalFormDto.AccountAllocationInput input : inputs) {
-            if (input == null || input.accountId() == null) {
+        for (GoalAllocationRowDto input : inputs) {
+            if (input == null || input.getAccountId() == null) {
                 throw new IllegalArgumentException("Each allocation needs an account id.");
             }
-            if (!seenAccounts.add(input.accountId())) {
+            if (!seenAccounts.add(input.getAccountId())) {
                 throw new IllegalArgumentException(
-                        "Account #" + input.accountId() + " is listed more than once - merge its shares into a single allocation.");
+                        "Account #" + input.getAccountId() + " is listed more than once - merge its shares into a single allocation.");
             }
-            Account account = accountService.getAccountById(input.accountId());
-            BigDecimal percent = requireValidPercent(input.allocationPercent(), account);
+            Account account = accountService.getAccountById(input.getAccountId());
+            BigDecimal percent = requireValidPercent(input.getAllocationPercent(), account);
 
             // Overbooking check: everything other goals hold on this account,
             // plus the requested share, must stay within 100.0000%. The goal's
@@ -269,23 +270,23 @@ public class FinancialGoalStore {
         if (form == null) {
             throw new IllegalArgumentException("Goal form must not be null.");
         }
-        if (form.name() == null || form.name().isBlank()) {
+        if (form.getName() == null || form.getName().isBlank()) {
             throw new IllegalArgumentException("Goal name must not be blank.");
         }
-        if (form.name().trim().length() > NAME_MAX_LENGTH) {
+        if (form.getName().trim().length() > NAME_MAX_LENGTH) {
             throw new IllegalArgumentException("Goal name must not exceed " + NAME_MAX_LENGTH + " characters.");
         }
-        if (form.description() != null && form.description().trim().length() > DESCRIPTION_MAX_LENGTH) {
+        if (form.getDescription() != null && form.getDescription().trim().length() > DESCRIPTION_MAX_LENGTH) {
             throw new IllegalArgumentException(
                     "Goal description must not exceed " + DESCRIPTION_MAX_LENGTH + " characters.");
         }
-        if (form.targetAmountToday() == null || form.targetAmountToday().signum() <= 0) {
+        if (form.getTargetAmountToday() == null || form.getTargetAmountToday().signum() <= 0) {
             throw new IllegalArgumentException("Target amount must be strictly positive.");
         }
-        if (form.currency() == null) {
+        if (form.getCurrency() == null) {
             throw new IllegalArgumentException("Goal currency must not be null.");
         }
-        if (form.targetDate() == null) {
+        if (form.getTargetDate() == null) {
             throw new IllegalArgumentException("Target date must not be null.");
         }
     }

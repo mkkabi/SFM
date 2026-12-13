@@ -1,6 +1,7 @@
 package com.dnu.sfm.service.impl;
 
 import com.dnu.sfm.dto.FinancialGoalFormDto;
+import com.dnu.sfm.dto.GoalAllocationRowDto;
 import com.dnu.sfm.dto.GoalProgressDto;
 import com.dnu.sfm.dto.GoalTrajectoryPointDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
@@ -12,6 +13,7 @@ import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.model.FinancialGoal;
 import com.dnu.sfm.model.GoldAccount;
 import com.dnu.sfm.model.GoalAccountAllocation;
+import com.dnu.sfm.model.GoalStatus;
 import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.model.PreciousMetalAccount;
 import com.dnu.sfm.model.SilverAccount;
@@ -32,6 +34,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -462,14 +465,11 @@ class FinancialGoalServiceImplTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> store.createGoal(form("Goal", "1000", Currency.UAH, LocalDate.now())))
                 .isInstanceOf(IllegalArgumentException.class); // deadline must be in the future
-        assertThatThrownBy(() -> store.createGoal(new FinancialGoalFormDto(
-                "Goal", "d".repeat(501), new BigDecimal("1000"), Currency.UAH, deadline, null, List.of())))
+        assertThatThrownBy(() -> store.createGoal(goalForm("Goal", "d".repeat(501), new BigDecimal("1000"), Currency.UAH, deadline, null, List.of())))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> store.createGoal(new FinancialGoalFormDto(
-                "Goal", null, new BigDecimal("-1"), Currency.UAH, deadline, null, List.of())))
+        assertThatThrownBy(() -> store.createGoal(goalForm("Goal", null, new BigDecimal("-1"), Currency.UAH, deadline, null, List.of())))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> store.createGoal(new FinancialGoalFormDto(
-                "Goal", null, new BigDecimal("1000"), null, deadline, null, List.of())))
+        assertThatThrownBy(() -> store.createGoal(goalForm("Goal", null, new BigDecimal("1000"), null, deadline, null, List.of())))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -587,13 +587,35 @@ class FinancialGoalServiceImplTest {
     }
 
     private static FinancialGoalFormDto form(String name, String amount, Currency currency, LocalDate targetDate,
-            FinancialGoalFormDto.AccountAllocationInput... allocations) {
-        return new FinancialGoalFormDto(name, null, new BigDecimal(amount), currency, targetDate, null,
-                List.of(allocations));
+            GoalAllocationRowDto... allocations) {
+        FinancialGoalFormDto form = new FinancialGoalFormDto();
+        form.setName(name);
+        form.setDescription(null);
+        form.setTargetAmountToday(new BigDecimal(amount));
+        form.setCurrency(currency);
+        form.setTargetDate(targetDate);
+        form.setStatus(null);
+        form.setAllocations(new ArrayList<>(List.of(allocations)));
+        return form;
     }
 
-    private static FinancialGoalFormDto.AccountAllocationInput alloc(long accountId, String percent) {
-        return new FinancialGoalFormDto.AccountAllocationInput(accountId, new BigDecimal(percent));
+    private static GoalAllocationRowDto alloc(long accountId, String percent) {
+        return new GoalAllocationRowDto(accountId, null, null, null, new BigDecimal(percent));
+    }
+
+    /** Full-arity form fixture mirroring the record construction the store tests need. */
+    private static FinancialGoalFormDto goalForm(String name, String description, BigDecimal amount,
+            Currency currency, LocalDate targetDate, GoalStatus status,
+            List<GoalAllocationRowDto> allocations) {
+        FinancialGoalFormDto form = new FinancialGoalFormDto();
+        form.setName(name);
+        form.setDescription(description);
+        form.setTargetAmountToday(amount);
+        form.setCurrency(currency);
+        form.setTargetDate(targetDate);
+        form.setStatus(status);
+        form.setAllocations(new ArrayList<>(allocations));
+        return form;
     }
 
     /** The service's exact growth factor: (1+r)^years at the conversion scale. */
