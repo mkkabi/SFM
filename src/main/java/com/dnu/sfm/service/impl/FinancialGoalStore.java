@@ -1,0 +1,300 @@
+package com.dnu.sfm.service.impl;
+
+import com.dnu.sfm.dto.FinancialGoalFormDto;
+import com.dnu.sfm.exception.GoalNotFoundException;
+import com.dnu.sfm.model.Account;
+import com.dnu.sfm.model.FinancialGoal;
+import com.dnu.sfm.model.GoalAccountAllocation;
+import com.dnu.sfm.model.GoalStatus;
+import com.dnu.sfm.repository.FinancialGoalRepository;
+import com.dnu.sfm.repository.GoalAccountAllocationRepository;
+import com.dnu.sfm.service.AccountService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Transactional write side of the financial-goal feature: creates, updates
+ * and deletes goals together with their {@link GoalAccountAllocation} rows,
+ * enforcing the overbooking invariant (an account's combined shares across
+ * all goals never exceed 100.0000%) and every form contract before anything
+ * is persisted.
+ * <p>
+ * This class exists as a <b>separate bean</b> from the orchestrating
+ * {@link FinancialGoalServiceImpl} for the same reason the inflation chart
+ * services do: the write methods need {@code @Transactional} semantics, while
+ * the progress projection that follows a write reaches remote providers
+ * (inflation estimate, NBU rates) and must stay <b>outside</b> any database
+ * transaction. Calling the transactional methods from another bean keeps
+ * both guarantees intact - no Spring self-invocation, no SQLite connection
+ * held while waiting on an external API.
+ * <p>
+ * Ordering note: on update, every allocation is validated (account
+ * existence, percentage range, overbooking) <b>before</b> the goal entity is
+ * mutated, so the overbooking queries see the session's pristine state and
+ * the goal's own current share is excluded via the snapshot taken at load
+ * time - never via a half-flushed entity.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class FinancialGoalStore {
+
+    /** The total share an account may carry across all goals. */
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    /** Storage scale of the percentage columns (matches the entity). */
+    private static final int PERCENT_SCALE = 4;
+
+    /** Column length of {@code financial_goals.name}. */
+    private static final int NAME_MAX_LENGTH = 100;
+
+    /** Column length of {@code financial_goals.description}. */
+    private static final int DESCRIPTION_MAX_LENGTH = 500;
+
+    private final FinancialGoalRepository goalRepository;
+    private final GoalAccountAllocationRepository allocationRepository;
+    private final AccountService accountService;
+
+    /**
+     * Creates a new goal anchored to today's purchasing power, attaches the
+     * requested allocations and persists everything in one atomic write (the
+     * goal cascades its allocations).
+     *
+     * @param form the full desired state of the new goal
+     * @return the persisted goal with its generated id and allocations
+     * @throws IllegalArgumentException if a form field violates its contract;
+     *         a new goal additionally requires a target date strictly after
+     *         today (a goal with no time horizon cannot be planned for)
+     * @throws com.dnu.sfm.exception.AccountNotFoundException if an allocation
+     *         references an unknown account
+     * @throws IllegalStateException if an allocation would overbook its
+     *         account
+     */
+    public FinancialGoal createGoal(FinancialGoalFormDto form) {
+        requireForm(form);
+        LocalDate today = LocalDate.now();
+        if (!form.targetDate().isAfter(today)) {
+            throw new IllegalArgumentException(
+                    "Target date must be strictly after today - a new goal needs a future deadline.");
+        }
+
+        FinancialGoal goal = new FinancialGoal(
+                form.name().trim(),
+                trimmedDescription(form.description()),
+                form.targetAmountToday(),
+                form.currency(),
+                today,
+                form.targetDate());
+        goal.setStatus(form.status() != null ? form.status() : GoalStatus.ACTIVE);
+        for (GoalAccountAllocation allocation : buildPlannedAllocations(goal, form.allocations(), Map.of())) {
+            goal.addAllocation(allocation);
+        }
+
+        FinancialGoal saved = goalRepository.save(goal);
+        log.info("Created {} with {} allocation(s)", saved.describe(), saved.getAllocations().size());
+        return saved;
+    }
+
+    /**
+     * Updates the scalar fields of an existing goal and replaces its
+     * allocation list with the form's full list (accounts missing from the
+     * list are detached via orphanRemoval). All allocations are validated
+     * before the entity is touched, so a rejected form never leaves a
+     * partially applied update.
+     *
+     * @param id   primary key of the goal to update
+     * @param form the full desired state of the goal
+     * @return the persisted, updated goal
+     * @throws GoalNotFoundException if no goal exists for the id
+     * @throws IllegalArgumentException if a form field violates its contract;
+     *         the target date must stay strictly after the goal's immutable
+     *         creation date
+     * @throws com.dnu.sfm.exception.AccountNotFoundException if an allocation
+     *         references an unknown account
+     * @throws IllegalStateException if an allocation would overbook its
+     *         account after excluding this goal's own current share
+     */
+    public FinancialGoal updateGoal(Long id, FinancialGoalFormDto form) {
+        requireForm(form);
+        FinancialGoal goal = goalRepository.findByIdWithAllocations(id)
+                .orElseThrow(() -> new GoalNotFoundException(id));
+        if (!form.targetDate().isAfter(goal.getCreatedAt())) {
+            throw new IllegalArgumentException(
+                    "Target date must be strictly after the goal's creation date (" + goal.getCreatedAt() + ").");
+        }
+
+        // The goal's own current shares, by account id: they are part of the
+        // stored overbooking sum but are being replaced by this update, so
+        // they must not count against it.
+        Map<Long, BigDecimal> ownPercentByAccount = new HashMap<>();
+        for (GoalAccountAllocation allocation : goal.getAllocations()) {
+            ownPercentByAccount.put(allocation.getAccount().getId(), allocation.getAllocationPercent());
+        }
+
+        // Validate everything first - the queries below must run before any
+        // entity mutation reaches the persistence context's flush queue.
+        List<GoalAccountAllocation> planned =
+                buildPlannedAllocations(goal, form.allocations(), ownPercentByAccount);
+
+        for (GoalAccountAllocation existing : List.copyOf(goal.getAllocations())) {
+            goal.removeAllocation(existing);
+        }
+        for (GoalAccountAllocation allocation : planned) {
+            goal.addAllocation(allocation);
+        }
+
+        goal.setName(form.name().trim());
+        goal.setDescription(trimmedDescription(form.description()));
+        goal.setTargetAmountToday(form.targetAmountToday());
+        goal.setCurrency(form.currency());
+        goal.setTargetDate(form.targetDate());
+        if (form.status() != null) {
+            goal.setStatus(form.status());
+        }
+
+        FinancialGoal saved = goalRepository.save(goal);
+        log.info("Updated {} with {} allocation(s)", saved.describe(), saved.getAllocations().size());
+        return saved;
+    }
+
+    /**
+     * Deletes a goal; its allocation rows go with it through the entity's
+     * cascade, the backing accounts are untouched.
+     *
+     * @param id primary key of the goal to delete
+     * @throws GoalNotFoundException if no goal exists for the id
+     */
+    public void deleteGoal(Long id) {
+        if (!goalRepository.existsById(id)) {
+            throw new GoalNotFoundException(id);
+        }
+        goalRepository.deleteById(id);
+        log.info("Deleted financial goal #{}", id);
+    }
+
+    /**
+     * Validates and resolves every allocation input into a
+     * {@link GoalAccountAllocation} (assignment date = today) without
+     * touching any entity - the caller applies the returned list afterwards.
+     *
+     * @param goal                 the goal the allocations belong to (used
+     *                             only as the allocation's back reference)
+     * @param inputs               the full desired allocation list; null or
+     *                             empty yields an empty plan (an unbacked
+     *                             goal)
+     * @param ownPercentByAccount  shares of the goal being replaced, by
+     *                             account id - excluded from the overbooking
+     *                             check; empty for a new goal
+     * @throws IllegalArgumentException for null/duplicate account ids or
+     *         percentages outside (0, 100]
+     * @throws com.dnu.sfm.exception.AccountNotFoundException for unknown
+     *         accounts
+     * @throws IllegalStateException when the requested share would overbook
+     *         the account
+     */
+    private List<GoalAccountAllocation> buildPlannedAllocations(FinancialGoal goal,
+            List<FinancialGoalFormDto.AccountAllocationInput> inputs,
+            Map<Long, BigDecimal> ownPercentByAccount) {
+        List<GoalAccountAllocation> planned = new ArrayList<>();
+        if (inputs == null || inputs.isEmpty()) {
+            return planned;
+        }
+
+        Set<Long> seenAccounts = new HashSet<>();
+        for (FinancialGoalFormDto.AccountAllocationInput input : inputs) {
+            if (input == null || input.accountId() == null) {
+                throw new IllegalArgumentException("Each allocation needs an account id.");
+            }
+            if (!seenAccounts.add(input.accountId())) {
+                throw new IllegalArgumentException(
+                        "Account #" + input.accountId() + " is listed more than once - merge its shares into a single allocation.");
+            }
+            Account account = accountService.getAccountById(input.accountId());
+            BigDecimal percent = requireValidPercent(input.allocationPercent(), account);
+
+            // Overbooking check: everything other goals hold on this account,
+            // plus the requested share, must stay within 100.0000%. The goal's
+            // own (about-to-be-replaced) share is excluded via the snapshot.
+            BigDecimal allocatedElsewhere = allocationRepository
+                    .sumAllocationPercentByAccountId(account.getId())
+                    .subtract(ownPercentByAccount.getOrDefault(account.getId(), BigDecimal.ZERO))
+                    .max(BigDecimal.ZERO);
+            BigDecimal totalAfterChange = allocatedElsewhere.add(percent);
+            if (totalAfterChange.compareTo(HUNDRED) > 0) {
+                throw new IllegalStateException(
+                        "Account '" + account.getName() + "' cannot be allocated " + percent
+                                + "%: " + allocatedElsewhere
+                                + "% are already assigned to other goals, which would overbook the account to "
+                                + totalAfterChange + "% (100% max).");
+            }
+            planned.add(new GoalAccountAllocation(goal, account, percent, LocalDate.now()));
+        }
+        return planned;
+    }
+
+    /**
+     * Checks the percentage contract (strictly positive, at most 100) and
+     * normalizes it to the stored scale of 4 decimals.
+     */
+    private static BigDecimal requireValidPercent(BigDecimal percent, Account account) {
+        if (percent == null || percent.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "Allocation percentage for account '" + account.getName() + "' must be strictly positive.");
+        }
+        if (percent.compareTo(HUNDRED) > 0) {
+            throw new IllegalArgumentException(
+                    "Allocation percentage for account '" + account.getName() + "' cannot exceed 100.");
+        }
+        return percent.setScale(PERCENT_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Validates the fields every create/update share (entity constructors
+     * re-check the invariants, but these messages name the form field).
+     */
+    private static void requireForm(FinancialGoalFormDto form) {
+        if (form == null) {
+            throw new IllegalArgumentException("Goal form must not be null.");
+        }
+        if (form.name() == null || form.name().isBlank()) {
+            throw new IllegalArgumentException("Goal name must not be blank.");
+        }
+        if (form.name().trim().length() > NAME_MAX_LENGTH) {
+            throw new IllegalArgumentException("Goal name must not exceed " + NAME_MAX_LENGTH + " characters.");
+        }
+        if (form.description() != null && form.description().trim().length() > DESCRIPTION_MAX_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Goal description must not exceed " + DESCRIPTION_MAX_LENGTH + " characters.");
+        }
+        if (form.targetAmountToday() == null || form.targetAmountToday().signum() <= 0) {
+            throw new IllegalArgumentException("Target amount must be strictly positive.");
+        }
+        if (form.currency() == null) {
+            throw new IllegalArgumentException("Goal currency must not be null.");
+        }
+        if (form.targetDate() == null) {
+            throw new IllegalArgumentException("Target date must not be null.");
+        }
+    }
+
+    /** Trims the description; blank text is stored as {@code null}. */
+    private static String trimmedDescription(String description) {
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+        return description.trim();
+    }
+}

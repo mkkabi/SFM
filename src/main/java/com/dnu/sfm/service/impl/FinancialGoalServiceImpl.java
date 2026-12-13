@@ -1,0 +1,591 @@
+package com.dnu.sfm.service.impl;
+
+import com.dnu.sfm.dto.FinancialGoalFormDto;
+import com.dnu.sfm.dto.GoalAllocationDetailDto;
+import com.dnu.sfm.dto.GoalProgressDto;
+import com.dnu.sfm.dto.GoalTrajectoryPointDto;
+import com.dnu.sfm.dto.InflationEstimateDto;
+import com.dnu.sfm.dto.ScenarioProjectionDto;
+import com.dnu.sfm.exception.GoalNotFoundException;
+import com.dnu.sfm.model.Account;
+import com.dnu.sfm.model.CashAccount;
+import com.dnu.sfm.model.Currency;
+import com.dnu.sfm.model.DepositAccount;
+import com.dnu.sfm.model.FinancialGoal;
+import com.dnu.sfm.model.GoalAccountAllocation;
+import com.dnu.sfm.model.MetalType;
+import com.dnu.sfm.model.NbuMetalPrice;
+import com.dnu.sfm.model.PreciousMetalAccount;
+import com.dnu.sfm.repository.FinancialGoalRepository;
+import com.dnu.sfm.repository.GoalAccountAllocationRepository;
+import com.dnu.sfm.service.AccountService;
+import com.dnu.sfm.service.ExchangeRateProviderService;
+import com.dnu.sfm.service.FinancialGoalService;
+import com.dnu.sfm.service.InflationEstimateService;
+import com.dnu.sfm.service.NbuMetalPriceService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Orchestrating implementation of {@link FinancialGoalService}: CRUD writes
+ * are delegated to the transactional {@link FinancialGoalStore} bean (so the
+ * transactional semantics stay intact - no Spring self-invocation), and the
+ * progress projection runs <b>outside</b> any database transaction on top of
+ * fetch-join repository reads, keeping no SQLite connection busy while the
+ * inflation estimate or the NBU rates are being resolved.
+ * <p>
+ * <b>The financial model.</b> A goal is stated in today's purchasing power
+ * (PV_target) with a deadline. With {@code n = max(0, days(today,
+ * targetDate)) / 365} (Actual/365) and a scenario's annual inflation rate r:
+ * <ul>
+ *   <li>nominal target on the deadline: {@code FV_target = PV_target x (1+r)^n}</li>
+ *   <li>current savings in today's money: {@code PV_saved = sum(account
+ *       value in goal currency x allocation percent)}</li>
+ *   <li>purchasing power of those savings on the deadline (held without
+ *       growth): {@code PV_saved / (1+r)^n}</li>
+ *   <li>remaining gap in today's money: {@code max(0, PV_target - PV_saved)}</li>
+ *   <li>required saving in today's money: {@code C_annual = gap / n},
+ *       {@code C_monthly = gap / (n x 12)} (the whole gap when the horizon is
+ *       shorter than a month); nominal final-year monthly =
+ *       {@code C_monthly x (1+r)^n}</li>
+ *   <li>trajectory per whole year {@code t = 0 .. ceil(n)}:
+ *       {@code FV_target(t) = PV_target x (1+r)^t}, real target constant,
+ *       {@code PV_saved(t) = PV_saved / (1+r)^t}</li>
+ * </ul>
+ * <p>
+ * The three scenarios map the bootstrap estimate by inflation severity:
+ * <b>Pessimistic</b> = upper bound (the target costs the most), <b>Expected</b>
+ * = sample mean, <b>Optimistic</b> = lower bound - the inverse of the
+ * home-page savings block, where a low bound is bad for held money.
+ * <p>
+ * <b>Valuation conventions</b> (identical to {@code PortfolioValuationServiceImpl}):
+ * cash and deposit accounts count their principal only
+ * ({@code Account.balance}; interest lives in
+ * {@code DepositAccount.accruedInterest} and is never counted), precious
+ * metal accounts count their physical weight at the latest stored NBU
+ * accounting price per gram (GOLD &rarr; XAU, SILVER &rarr; XAG), everything is
+ * cross-converted through UAH with an intermediate scale of 10 (HALF_EVEN)
+ * and displayed with 2 decimals (HALF_UP). Missing rates/prices leave the
+ * affected fields {@code null} - never a misleading partial total.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class FinancialGoalServiceImpl implements FinancialGoalService {
+
+    /** The allocation-total threshold the overbooking checks compare against. */
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    /**
+     * Scale of intermediate cross-rate conversions and divisions (far above
+     * any display precision, so rounding never becomes visible in results) -
+     * same convention as {@code PortfolioValuationServiceImpl}.
+     */
+    private static final int CONVERSION_SCALE = 10;
+
+    /** Scale of the final user-facing amounts and percentages. */
+    private static final int DISPLAY_SCALE = 2;
+
+    /** Storage scale of the allocation percentage columns (100.0000). */
+    private static final int PERCENT_SCALE = 4;
+
+    private final FinancialGoalStore goalStore;
+    private final FinancialGoalRepository goalRepository;
+    private final GoalAccountAllocationRepository allocationRepository;
+    private final AccountService accountService;
+    private final InflationEstimateService inflationEstimateService;
+    private final ExchangeRateProviderService exchangeRateProviderService;
+    private final NbuMetalPriceService nbuMetalPriceService;
+
+    // ------------------------------------------------------------------
+    // CRUD orchestration: transactional store first, projection after the
+    // write has committed - the projection's remote lookups must not run
+    // inside a write transaction.
+    // ------------------------------------------------------------------
+
+    @Override
+    public GoalProgressDto createGoal(FinancialGoalFormDto form) {
+        FinancialGoal saved = goalStore.createGoal(form);
+        return getGoalProgress(saved.getId());
+    }
+
+    @Override
+    public GoalProgressDto updateGoal(Long id, FinancialGoalFormDto form) {
+        goalStore.updateGoal(id, form);
+        return getGoalProgress(id);
+    }
+
+    @Override
+    public void deleteGoal(Long id) {
+        goalStore.deleteGoal(id);
+    }
+
+    // ------------------------------------------------------------------
+    // Progress projection
+    // ------------------------------------------------------------------
+
+    @Override
+    public GoalProgressDto getGoalProgress(Long id) {
+        FinancialGoal goal = goalRepository.findByIdWithAllocations(id)
+                .orElseThrow(() -> new GoalNotFoundException(id));
+        return projectGoal(goal);
+    }
+
+    @Override
+    public List<GoalProgressDto> getAllGoalProgress() {
+        List<FinancialGoal> goals = goalRepository.findAllWithAllocations();
+        // The valuation context (one rate sheet + one price sheet) is shared
+        // by every goal; it is only worth loading when at least one goal has
+        // allocations to value.
+        boolean needsValuation = goals.stream().anyMatch(goal -> !goal.getAllocations().isEmpty());
+        ValuationContext context = needsValuation ? loadValuationContext() : ValuationContext.empty();
+
+        List<GoalProgressDto> progress = new ArrayList<>(goals.size());
+        for (FinancialGoal goal : goals) {
+            progress.add(projectGoal(goal, context));
+        }
+        return progress;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getRemainingAllocatablePercent(Long accountId, Long excludeGoalId) {
+        // Existence check first: unknown accounts fail loudly instead of
+        // reporting a bogus 100.0000% of nothing.
+        accountService.getAccountById(accountId);
+
+        BigDecimal allocated = BigDecimal.ZERO;
+        for (GoalAccountAllocation allocation : allocationRepository.findByAccountId(accountId)) {
+            if (allocation.getAllocationPercent() == null) {
+                continue;
+            }
+            if (excludeGoalId != null
+                    && allocation.getGoal() != null
+                    && excludeGoalId.equals(allocation.getGoal().getId())) {
+                continue;
+            }
+            allocated = allocated.add(allocation.getAllocationPercent());
+        }
+        return HUNDRED.subtract(allocated).setScale(PERCENT_SCALE, RoundingMode.HALF_UP);
+    }
+
+    // ------------------------------------------------------------------
+    // Internals
+    // ------------------------------------------------------------------
+
+    private GoalProgressDto projectGoal(FinancialGoal goal) {
+        ValuationContext context = goal.getAllocations().isEmpty()
+                ? ValuationContext.empty()
+                : loadValuationContext();
+        return projectGoal(goal, context);
+    }
+
+    /**
+     * Builds the full progress snapshot of one goal from an already-loaded
+     * (fetch-joined, detached) entity and the shared valuation context.
+     */
+    private GoalProgressDto projectGoal(FinancialGoal goal, ValuationContext context) {
+        LocalDate today = LocalDate.now();
+        double years = remainingYears(goal, today);
+
+        // --- valuation of the linked accounts in the goal's currency ---
+        boolean valuationComplete = true;
+        BigDecimal savedRaw = BigDecimal.ZERO;
+        List<GoalAllocationDetailDto> allocationRows = new ArrayList<>();
+        for (GoalAccountAllocation allocation : goal.getAllocations()) {
+            Account account = allocation.getAccount();
+            BigDecimal valueInUah = accountValueInUah(account, context);
+            BigDecimal goalRate = goalCurrencyRate(goal.getCurrency(), context);
+            BigDecimal rawInGoalCcy = null;
+            BigDecimal allocatedInGoalCcy = null;
+            if (valueInUah == null || goalRate == null) {
+                // All-or-nothing: one unvaluable account hides every total
+                // instead of producing a misleading partial sum.
+                valuationComplete = false;
+            } else {
+                rawInGoalCcy = valueInUah.divide(goalRate, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+                allocatedInGoalCcy = rawInGoalCcy
+                        .multiply(allocation.getAllocationPercent())
+                        .divide(HUNDRED, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+                savedRaw = savedRaw.add(allocatedInGoalCcy);
+            }
+            allocationRows.add(new GoalAllocationDetailDto(
+                    account.getId(),
+                    account.getName(),
+                    accountTypeLabel(account),
+                    account.getCurrency(),
+                    allocation.getAllocationPercent(),
+                    display(rawInGoalCcy),
+                    display(allocatedInGoalCcy)));
+        }
+        BigDecimal savedRawUsable = valuationComplete ? savedRaw : null;
+        BigDecimal savedToday = display(savedRawUsable);
+
+        // --- real-money summary (today's money, scenario-independent) ---
+        BigDecimal targetRaw = goal.getTargetAmountToday();
+        BigDecimal gapRaw = savedRawUsable == null
+                ? null
+                : targetRaw.subtract(savedRawUsable).max(BigDecimal.ZERO);
+        BigDecimal completionPercent = savedRawUsable == null
+                ? null
+                : display(savedRawUsable.multiply(HUNDRED).divide(targetRaw, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        BigDecimal monthlyRaw = requiredMonthlyRaw(gapRaw, years);
+        BigDecimal annualRaw = requiredAnnualRaw(gapRaw, years);
+
+        // --- inflation scenario projections ---
+        InflationEstimateDto estimate = loadInflationEstimate(goal.getCurrency());
+        boolean inflationAvailable = estimate != null;
+        Double pessimisticRate = inflationAvailable ? estimate.upperBoundPercent() : null;
+        Double expectedRate = inflationAvailable ? estimate.sampleMeanPercent() : null;
+        Double optimisticRate = inflationAvailable ? estimate.lowerBoundPercent() : null;
+
+        ScenarioProjectionDto pessimistic = inflationAvailable
+                ? scenarioProjection("Pessimistic", pessimisticRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                : null;
+        ScenarioProjectionDto expected = inflationAvailable
+                ? scenarioProjection("Expected", expectedRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                : null;
+        ScenarioProjectionDto optimistic = inflationAvailable
+                ? scenarioProjection("Optimistic", optimisticRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                : null;
+
+        List<GoalTrajectoryPointDto> trajectory = buildTrajectory(today, years, targetRaw, savedRawUsable,
+                pessimisticRate, expectedRate, optimisticRate);
+
+        return new GoalProgressDto(
+                goal.getId(),
+                goal.getName(),
+                goal.getDescription(),
+                goal.getCurrency(),
+                goal.getCreatedAt(),
+                goal.getTargetDate(),
+                goal.getStatus(),
+                years,
+                display(targetRaw),
+                savedToday,
+                display(gapRaw),
+                completionPercent,
+                display(monthlyRaw),
+                display(annualRaw),
+                allocationRows,
+                inflationAvailable,
+                estimate,
+                pessimistic,
+                expected,
+                optimistic,
+                trajectory);
+    }
+
+    /**
+     * Remaining horizon in years, Actual/365: {@code max(0, days(today,
+     * targetDate)) / 365.0}. The projection baseline is today (not the
+     * goal's creation date), and a reached/past deadline yields {@code 0} -
+     * no further compounding or discounting.
+     */
+    private static double remainingYears(FinancialGoal goal, LocalDate today) {
+        long days = ChronoUnit.DAYS.between(today, goal.getTargetDate());
+        if (days <= 0) {
+            return 0.0;
+        }
+        return days / 365.0;
+    }
+
+    /**
+     * The required monthly saving in today's money: {@code gap / (n x 12)};
+     * when the horizon is shorter than one month the whole gap is due within
+     * the first month. {@code null} when the gap is unknown.
+     */
+    private static BigDecimal requiredMonthlyRaw(BigDecimal gapRaw, double years) {
+        if (gapRaw == null) {
+            return null;
+        }
+        double months = years * 12.0;
+        return months >= 1.0
+                ? gapRaw.divide(BigDecimal.valueOf(months), CONVERSION_SCALE, RoundingMode.HALF_EVEN)
+                : gapRaw;
+    }
+
+    /**
+     * The required annual saving in today's money: {@code gap / n};
+     * {@code null} when the gap is unknown or no time remains.
+     */
+    private static BigDecimal requiredAnnualRaw(BigDecimal gapRaw, double years) {
+        if (gapRaw == null || years <= 0.0) {
+            return null;
+        }
+        return gapRaw.divide(BigDecimal.valueOf(years), CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+    }
+
+    /**
+     * One scenario projection: nominal target, purchasing power of the
+     * current savings and purchasing-power erosion over the horizon, plus
+     * the nominal monthly contribution of the final year.
+     */
+    private ScenarioProjectionDto scenarioProjection(String scenarioName, double annualRatePercent,
+            BigDecimal targetRaw, BigDecimal savedRaw, double years, BigDecimal monthlyRaw) {
+        BigDecimal growth = growthFactor(annualRatePercent, years);
+        BigDecimal futureNominal = growth == null ? null : display(targetRaw.multiply(growth));
+        BigDecimal projectedPurchasingPower = growth == null || savedRaw == null
+                ? null
+                : display(savedRaw.divide(growth, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        // Any nominal amount loses (1 - 1/(1+r)^n) of its purchasing power -
+        // independent of how much is actually held.
+        BigDecimal erosion = growth == null
+                ? null
+                : display(BigDecimal.ONE
+                        .subtract(BigDecimal.ONE.divide(growth, CONVERSION_SCALE, RoundingMode.HALF_EVEN))
+                        .multiply(HUNDRED));
+        BigDecimal finalYearMonthly = growth == null || monthlyRaw == null
+                ? null
+                : display(monthlyRaw.multiply(growth));
+        return new ScenarioProjectionDto(
+                scenarioName,
+                annualRatePercent,
+                futureNominal,
+                projectedPurchasingPower,
+                erosion,
+                finalYearMonthly);
+    }
+
+    /**
+     * The compounding factor {@code (1+r)^n} as a fixed-point value;
+     * {@code null} when the factor is degenerate (defends the downstream
+     * divisions against the practically impossible case of an unusable rate).
+     */
+    private BigDecimal growthFactor(double annualRatePercent, double years) {
+        double factor = Math.pow(1.0 + annualRatePercent / 100.0, years);
+        if (!Double.isFinite(factor) || factor <= 0.0) {
+            log.warn("Degenerate growth factor for rate {} over {} years - scenario figures not available",
+                    annualRatePercent, years);
+            return null;
+        }
+        return BigDecimal.valueOf(factor).setScale(CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+    }
+
+    /**
+     * One trajectory point per whole year {@code t = 0 .. ceil(n)}. The real
+     * target is always filled; scenario fields are {@code null} without an
+     * inflation estimate and the eroded-savings series additionally without
+     * a valuation.
+     */
+    private List<GoalTrajectoryPointDto> buildTrajectory(LocalDate today, double years, BigDecimal targetRaw,
+            BigDecimal savedRaw, Double pessimisticRate, Double expectedRate, Double optimisticRate) {
+        int lastOffset = (int) Math.ceil(years);
+        List<GoalTrajectoryPointDto> points = new ArrayList<>(lastOffset + 1);
+        for (int t = 0; t <= lastOffset; t++) {
+            points.add(new GoalTrajectoryPointDto(
+                    t,
+                    today.plusYears(t).getYear(),
+                    display(targetRaw),
+                    nominalTarget(targetRaw, expectedRate, t),
+                    nominalTarget(targetRaw, pessimisticRate, t),
+                    nominalTarget(targetRaw, optimisticRate, t),
+                    erodedSavings(savedRaw, expectedRate, t),
+                    erodedSavings(savedRaw, pessimisticRate, t),
+                    erodedSavings(savedRaw, optimisticRate, t)));
+        }
+        return points;
+    }
+
+    /** {@code PV_target x (1+r)^t} for one trajectory point. */
+    private BigDecimal nominalTarget(BigDecimal targetRaw, Double annualRatePercent, int yearOffset) {
+        if (annualRatePercent == null) {
+            return null;
+        }
+        BigDecimal growth = growthFactor(annualRatePercent, yearOffset);
+        return growth == null ? null : display(targetRaw.multiply(growth));
+    }
+
+    /** {@code PV_saved / (1+r)^t} for one trajectory point. */
+    private BigDecimal erodedSavings(BigDecimal savedRaw, Double annualRatePercent, int yearOffset) {
+        if (savedRaw == null || annualRatePercent == null) {
+            return null;
+        }
+        BigDecimal growth = growthFactor(annualRatePercent, yearOffset);
+        return growth == null
+                ? null
+                : display(savedRaw.divide(growth, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+    }
+
+    // ------------------------------------------------------------------
+    // Account valuation (portfolio conventions)
+    // ------------------------------------------------------------------
+
+    /**
+     * Current value of one allocated account in UAH, or {@code null} when it
+     * cannot be valued. Cash/deposit accounts: principal only - deposit
+     * interest is stored separately ({@code DepositAccount.accruedInterest})
+     * and is deliberately never counted. Precious metal accounts: physical
+     * weight at the latest stored NBU accounting price per gram - the
+     * recorded purchase-time balance is deliberately never used.
+     */
+    private BigDecimal accountValueInUah(Account account, ValuationContext context) {
+        if (account == null) {
+            return null;
+        }
+        if (account instanceof PreciousMetalAccount metalAccount) {
+            return metalAccountValueInUah(metalAccount, context);
+        }
+        BigDecimal balance = account.getBalance();
+        Currency currency = account.getCurrency();
+        if (balance == null || currency == null) {
+            return null;
+        }
+        BigDecimal rate = currency == Currency.UAH
+                ? BigDecimal.ONE
+                : context.ratesToUah().get(currency.name());
+        if (rate == null || rate.signum() <= 0) {
+            return null;
+        }
+        return balance.multiply(rate);
+    }
+
+    /**
+     * Weight x latest NBU accounting price per gram of the held metal in
+     * UAH, or {@code null} when the metal type or its price is missing.
+     * Accounts with zero weight simply value to zero.
+     */
+    private BigDecimal metalAccountValueInUah(PreciousMetalAccount account, ValuationContext context) {
+        if (account.getMetalType() == null || account.getTotalWeightGrams() == null) {
+            return null;
+        }
+        NbuMetalPrice price = context.pricesByValCode().get(nbuValCode(account.getMetalType()));
+        if (price == null) {
+            return null;
+        }
+        BigDecimal pricePerGram = price.getRatePerGram();
+        if (pricePerGram == null || pricePerGram.signum() <= 0) {
+            return null;
+        }
+        return account.getTotalWeightGrams().multiply(pricePerGram);
+    }
+
+    /**
+     * The NBU banking-metal symbol code a {@link MetalType} is quoted under:
+     * XAU for gold, XAG for silver.
+     */
+    private static String nbuValCode(MetalType metalType) {
+        return switch (metalType) {
+            case GOLD -> "XAU";
+            case SILVER -> "XAG";
+        };
+    }
+
+    /**
+     * UAH per 1 unit of the goal currency (the conversion base every
+     * valuation divides by); UAH itself needs no rate, a missing sheet entry
+     * yields {@code null} and blocks the valuation.
+     */
+    private static BigDecimal goalCurrencyRate(Currency goalCurrency, ValuationContext context) {
+        if (goalCurrency == null) {
+            return null;
+        }
+        if (goalCurrency == Currency.UAH) {
+            return BigDecimal.ONE;
+        }
+        return context.ratesToUah().get(goalCurrency.name());
+    }
+
+    /** Display label of an account kind for the allocation detail rows. */
+    private static String accountTypeLabel(Account account) {
+        if (account instanceof PreciousMetalAccount metalAccount) {
+            if (metalAccount.getMetalType() == MetalType.GOLD) {
+                return "Gold";
+            }
+            if (metalAccount.getMetalType() == MetalType.SILVER) {
+                return "Silver";
+            }
+        }
+        if (account instanceof DepositAccount) {
+            return "Deposit";
+        }
+        if (account instanceof CashAccount) {
+            return "Cash";
+        }
+        return account.getClass().getSimpleName();
+    }
+
+    // ------------------------------------------------------------------
+    // External data (loaded outside any transaction)
+    // ------------------------------------------------------------------
+
+    /**
+     * The rate sheet (UAH per 1 unit of every currency) and the latest NBU
+     * metal prices, resolved once per projection run. A failing provider
+     * degrades to an empty sheet - the affected accounts simply cannot be
+     * valued and the totals surface as {@code null}.
+     */
+    private ValuationContext loadValuationContext() {
+        Map<String, BigDecimal> ratesToUah = new HashMap<>();
+        ratesToUah.put(Currency.UAH.name(), BigDecimal.ONE);
+        try {
+            ratesToUah.putAll(exchangeRateProviderService.getEffectiveRatesForDate(LocalDate.now()));
+            // The provider may carry UAH as a quoted currency; the conversion
+            // base always stays exactly 1.
+            ratesToUah.put(Currency.UAH.name(), BigDecimal.ONE);
+        } catch (Exception ex) {
+            log.warn("Could not load NBU exchange rates for goal valuation: {}", ex.getMessage());
+        }
+
+        Map<String, NbuMetalPrice> pricesByValCode = new HashMap<>();
+        try {
+            for (NbuMetalPrice price : nbuMetalPriceService.getLatestPrices()) {
+                if (price != null && price.getValCode() != null) {
+                    pricesByValCode.putIfAbsent(price.getValCode().trim().toUpperCase(Locale.ROOT), price);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Could not load NBU metal prices for goal valuation: {}", ex.getMessage());
+        }
+        return new ValuationContext(ratesToUah, pricesByValCode);
+    }
+
+    /**
+     * The bootstrap inflation estimate of the goal currency, or {@code null}
+     * when none is available (EUR/USD have no offline fallback). A failing
+     * lookup degrades to {@code null} as well - the scenarios simply stay
+     * hidden instead of being computed from another economy's data.
+     */
+    private InflationEstimateDto loadInflationEstimate(Currency currency) {
+        try {
+            return inflationEstimateService.getInflationEstimate(currency);
+        } catch (Exception ex) {
+            log.warn("Could not load inflation estimate for {}: {}", currency, ex.getMessage());
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    /** Rounds a computed value to the display scale; null-safe. */
+    private static BigDecimal display(BigDecimal value) {
+        return value == null ? null : value.setScale(DISPLAY_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Shared external data of one projection run: the UAH-based rate sheet
+     * keyed by currency name (UAH always maps to 1) and the latest NBU metal
+     * price per banking-metal symbol code (XAU/XAG).
+     */
+    private record ValuationContext(Map<String, BigDecimal> ratesToUah, Map<String, NbuMetalPrice> pricesByValCode) {
+
+        /** A context with UAH-only rates and no metal prices. */
+        static ValuationContext empty() {
+            return new ValuationContext(Map.of(Currency.UAH.name(), BigDecimal.ONE), Map.of());
+        }
+    }
+}
