@@ -1,5 +1,6 @@
 package com.dnu.sfm.service.impl;
 
+import com.dnu.sfm.dto.MarketPortfolioSummaryDto;
 import com.dnu.sfm.dto.MetalHoldingsDto;
 import com.dnu.sfm.dto.MetalPerformanceDto;
 import com.dnu.sfm.dto.MetalPerformanceUserDto;
@@ -9,12 +10,14 @@ import com.dnu.sfm.dto.PortfolioSummaryDto;
 import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.DepositAccount;
+import com.dnu.sfm.model.MarketCurrencyExchange;
 import com.dnu.sfm.model.MetalType;
 import com.dnu.sfm.model.NbuMetalPrice;
 import com.dnu.sfm.model.PreciousMetalAccount;
 import com.dnu.sfm.model.UserMetalPrice;
 import com.dnu.sfm.service.AccountService;
 import com.dnu.sfm.service.ExchangeRateProviderService;
+import com.dnu.sfm.service.MarketCurrencyExchangeService;
 import com.dnu.sfm.service.NbuMetalPriceService;
 import com.dnu.sfm.service.PortfolioValuationService;
 import com.dnu.sfm.service.PreciousMetalAccountService;
@@ -72,6 +75,7 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
     private final PreciousMetalAccountService preciousMetalAccountService;
     private final NbuMetalPriceService nbuMetalPriceService;
     private final UserMetalPriceService userMetalPriceService;
+    private final MarketCurrencyExchangeService marketCurrencyExchangeService;
 
     @Override
     public PortfolioSummaryDto getPortfolioSummary() {
@@ -154,6 +158,102 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
                 totalInUah,
                 metalValueInUah,
                 LocalDate.now(),
+                accounts.size()
+        );
+    }
+
+    @Override
+    public MarketPortfolioSummaryDto getMarketPricePortfolioSummary() {
+        List<Account> accounts = accountService.getAllAccounts();
+
+        // Principal per currency, initialized with every currency of the Currency
+        // enum so the view can render a complete breakdown. The aggregation is
+        // identical to getPortfolioSummary(): deposit interest is deliberately
+        // excluded (it lives in DepositAccount.accruedInterest, never part of
+        // Account.balance) and precious metal accounts are skipped, because
+        // their recorded balance reflects purchase-time prices - counting them
+        // here would double count the metals once they are valued at the user
+        // prices below.
+        Map<Currency, BigDecimal> balancesByCurrency = new EnumMap<>(Currency.class);
+        for (Currency currency : Currency.values()) {
+            balancesByCurrency.put(currency, BigDecimal.ZERO);
+        }
+        for (Account account : accounts) {
+            if (account instanceof PreciousMetalAccount) {
+                continue;
+            }
+            if (account.getCurrency() == null || account.getBalance() == null) {
+                continue;
+            }
+            balancesByCurrency.merge(account.getCurrency(), account.getBalance(), BigDecimal::add);
+        }
+
+        // Market exchange rates: the latest saved quote of every currency the
+        // user entered in "Settings -> Exchange Rates". A failure leaves the
+        // maps empty so the block degrades to the "enter your market rates"
+        // prompt instead of an error page.
+        Map<Currency, BigDecimal> buyPrices = new EnumMap<>(Currency.class);
+        Map<Currency, BigDecimal> sellPrices = new EnumMap<>(Currency.class);
+        Map<Currency, LocalDate> rateDates = new EnumMap<>(Currency.class);
+        boolean marketRatesConfigured = false;
+        try {
+            for (MarketCurrencyExchange rate : marketCurrencyExchangeService.getLatestRates()) {
+                if (rate == null || rate.getCurrency() == null || rate.getCurrency() == Currency.UAH) {
+                    continue;
+                }
+                Currency currency = rate.getCurrency();
+                if (rate.getBuyPrice() != null) {
+                    buyPrices.put(currency, rate.getBuyPrice());
+                }
+                if (rate.getSellPrice() != null) {
+                    sellPrices.put(currency, rate.getSellPrice());
+                }
+                if (rate.getRateDate() != null) {
+                    rateDates.put(currency, rate.getRateDate());
+                }
+                marketRatesConfigured = true;
+            }
+        } catch (Exception ex) {
+            log.warn("Could not load the user market exchange rates: {}", ex.getMessage());
+        }
+
+        // Metal holdings valued at the latest user price per gram: one
+        // (value, price currency) part per held metal, null when a held metal
+        // has no usable user price.
+        List<MetalValuationPart> metalParts = metalPartsAtUserPrices();
+
+        // Portfolio total expressed in every currency: the target balance
+        // stays as-is, every other holding is sold for UAH at its buy price
+        // and the target currency is bought at its sell price (cross rate
+        // buy(held) / sell(target)), and the metals valued at the user prices
+        // follow the same rule with their price currency. Only computable
+        // totals enter the map - a missing quote leaves that currency out
+        // instead of showing a partial total that never looks authoritative.
+        Map<Currency, BigDecimal> totalByCurrency = new EnumMap<>(Currency.class);
+        if (metalParts != null) {
+            for (Currency target : Currency.values()) {
+                BigDecimal total = portfolioTotalInCurrency(
+                        target, balancesByCurrency, buyPrices, sellPrices, metalParts);
+                if (total != null) {
+                    totalByCurrency.put(target, total);
+                }
+            }
+        }
+
+        // Metal value in UAH for the note line (null when the metals are not
+        // valable): every metal part converted to UAH at the buy price of its
+        // price currency.
+        BigDecimal metalValueInUah = metalValueInUah(metalParts, buyPrices, sellPrices);
+
+        return new MarketPortfolioSummaryDto(
+                balancesByCurrency,
+                totalByCurrency,
+                buyPrices,
+                sellPrices,
+                rateDates,
+                marketRatesConfigured,
+                metalValueInUah,
+                totalByCurrency.get(Currency.UAH),
                 accounts.size()
         );
     }
@@ -287,6 +387,188 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
             log.warn("Could not value metal holdings at current NBU prices: {}", ex.getMessage());
             return null;
         }
+    }
+
+    /**
+     * One metal holding valued at the user price: the value (weight x price
+     * per gram) still denominated in the price currency, plus the currency
+     * itself.
+     */
+    private record MetalValuationPart(BigDecimal valueInPriceCurrency, Currency priceCurrency) {
+    }
+
+    /**
+     * Value of every held metal at the latest saved {@link UserMetalPrice}:
+     * one part per held metal - weight x price per gram in the price
+     * currency. {@code null} when a held metal has no usable user price;
+     * empty when no precious metal account exists (a portfolio without
+     * metals never depends on the user prices, so the price service is not
+     * even consulted). Accounts with zero weight contribute nothing because
+     * their value is zero.
+     */
+    private List<MetalValuationPart> metalPartsAtUserPrices() {
+        try {
+            // Weight held per metal; a portfolio without any precious metal
+            // account has a zero metal value and never depends on the user
+            // prices, so the price service is not even consulted.
+            List<MetalHoldingsDto> holdings = getMetalHoldings();
+            if (holdings.isEmpty()) {
+                return List.of();
+            }
+
+            // Latest user-entered price of every metal (newest date of entry).
+            Map<MetalType, UserMetalPrice> userPriceByMetal = new EnumMap<>(MetalType.class);
+            for (UserMetalPrice price : userMetalPriceService.getLatestPrices()) {
+                if (price != null && price.getMetalType() != null) {
+                    userPriceByMetal.putIfAbsent(price.getMetalType(), price);
+                }
+            }
+
+            List<MetalValuationPart> parts = new ArrayList<>();
+            for (MetalHoldingsDto holding : holdings) {
+                if (holding.totalWeightGrams() == null
+                        || holding.totalWeightGrams().signum() == 0) {
+                    continue;
+                }
+                UserMetalPrice userPrice = userPriceByMetal.get(holding.metalType());
+                if (userPrice == null
+                        || userPrice.getPricePerGram() == null
+                        || userPrice.getPricePerGram().signum() <= 0
+                        || userPrice.getCurrency() == null) {
+                    log.warn("User metal price is missing for held {} - market-price totals not available",
+                            holding.metalType());
+                    return null;
+                }
+                parts.add(new MetalValuationPart(
+                        holding.totalWeightGrams().multiply(userPrice.getPricePerGram()),
+                        userPrice.getCurrency()));
+            }
+            return parts;
+        } catch (Exception ex) {
+            log.warn("Could not value metal holdings at the user prices: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The price the market pays for a currency (the buy side of the user
+     * quote) when a holding is sold for UAH: the buy side when the user
+     * entered one, otherwise the single sell side used as-is; UAH is the
+     * base currency and needs no quote. {@code null} when the currency has
+     * no usable quote at all.
+     */
+    private static BigDecimal effectiveBuyPrice(Currency currency,
+            Map<Currency, BigDecimal> buyPrices, Map<Currency, BigDecimal> sellPrices) {
+        if (currency == Currency.UAH) {
+            return BigDecimal.ONE;
+        }
+        BigDecimal buy = buyPrices.get(currency);
+        if (buy != null && buy.signum() > 0) {
+            return buy;
+        }
+        BigDecimal sell = sellPrices.get(currency);
+        if (sell != null && sell.signum() > 0) {
+            return sell;
+        }
+        return null;
+    }
+
+    /**
+     * The price the market charges for a currency (the sell side of the user
+     * quote) when it is bought for UAH: the sell side when the user entered
+     * one, otherwise the single buy side used as-is; UAH is the base
+     * currency and needs no quote. {@code null} when the currency has no
+     * usable quote at all.
+     */
+    private static BigDecimal effectiveSellPrice(Currency currency,
+            Map<Currency, BigDecimal> buyPrices, Map<Currency, BigDecimal> sellPrices) {
+        if (currency == Currency.UAH) {
+            return BigDecimal.ONE;
+        }
+        BigDecimal sell = sellPrices.get(currency);
+        if (sell != null && sell.signum() > 0) {
+            return sell;
+        }
+        BigDecimal buy = buyPrices.get(currency);
+        if (buy != null && buy.signum() > 0) {
+            return buy;
+        }
+        return null;
+    }
+
+    /**
+     * The whole portfolio expressed in {@code target}: the target balance
+     * stays as-is, every other holding is sold for UAH at its buy price and
+     * the target currency is bought at its sell price (cross rate
+     * {@code buy(held) / sell(target)}), and every metal valued at the user
+     * prices follows the same rule with its price currency (a metal priced
+     * in the target currency needs no conversion). {@code null} when a
+     * needed quote or a metal price is missing - a partial total must never
+     * look authoritative.
+     */
+    private BigDecimal portfolioTotalInCurrency(Currency target,
+            Map<Currency, BigDecimal> balancesByCurrency,
+            Map<Currency, BigDecimal> buyPrices,
+            Map<Currency, BigDecimal> sellPrices,
+            List<MetalValuationPart> metalParts) {
+        BigDecimal total = balancesByCurrency.getOrDefault(target, BigDecimal.ZERO);
+        BigDecimal sellTarget = effectiveSellPrice(target, buyPrices, sellPrices);
+        for (Map.Entry<Currency, BigDecimal> held : balancesByCurrency.entrySet()) {
+            Currency heldCurrency = held.getKey();
+            BigDecimal balance = held.getValue();
+            if (heldCurrency == target || balance == null || balance.signum() == 0) {
+                continue;
+            }
+            BigDecimal buyHeld = effectiveBuyPrice(heldCurrency, buyPrices, sellPrices);
+            if (buyHeld == null || sellTarget == null) {
+                log.warn("Market quote is missing to convert held {} into {} - market-price total in {} not available",
+                        heldCurrency, target, target);
+                return null;
+            }
+            total = total.add(balance.multiply(buyHeld)
+                    .divide(sellTarget, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        }
+        if (metalParts == null) {
+            return null;
+        }
+        for (MetalValuationPart part : metalParts) {
+            if (part.priceCurrency() == target) {
+                total = total.add(part.valueInPriceCurrency());
+                continue;
+            }
+            BigDecimal buyPriceCurrency = effectiveBuyPrice(part.priceCurrency(), buyPrices, sellPrices);
+            if (buyPriceCurrency == null || sellTarget == null) {
+                log.warn("Market quote is missing to convert the metal price currency {} into {} - market-price total in {} not available",
+                        part.priceCurrency(), target, target);
+                return null;
+            }
+            total = total.add(part.valueInPriceCurrency().multiply(buyPriceCurrency)
+                    .divide(sellTarget, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        }
+        return total.setScale(UAH_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Value of all metal holdings at the user prices in UAH for the note
+     * line: every metal part converted to UAH at the buy price of its price
+     * currency, or {@code null} when a price currency has no usable quote.
+     */
+    private static BigDecimal metalValueInUah(List<MetalValuationPart> metalParts,
+            Map<Currency, BigDecimal> buyPrices, Map<Currency, BigDecimal> sellPrices) {
+        if (metalParts == null) {
+            return null;
+        }
+        BigDecimal metalValue = BigDecimal.ZERO;
+        for (MetalValuationPart part : metalParts) {
+            BigDecimal buy = effectiveBuyPrice(part.priceCurrency(), buyPrices, sellPrices);
+            if (buy == null) {
+                log.warn("Market quote is missing to convert the metal price currency {} into UAH - UAH metal value not available",
+                        part.priceCurrency());
+                return null;
+            }
+            metalValue = metalValue.add(part.valueInPriceCurrency().multiply(buy));
+        }
+        return metalValue.setScale(UAH_SCALE, RoundingMode.HALF_UP);
     }
 
     @Override
