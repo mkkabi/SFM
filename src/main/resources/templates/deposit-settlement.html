@@ -101,10 +101,15 @@
        GET /api/inflation/estimate?currency=... (HomeController#inflationEstimate,
        ResponseEntity<InflationEstimateDto> inflationEstimate(@RequestParam String currency)),
        then the payout is discounted back to today's money: PV = FV / (1 + i)^n -->
+  <!-- data-interest-rate / data-tax-rate carry the contract terms from
+       DepositSettlementDto so the script below can compute the Real Net
+       Yield (Fisher equation) entirely on the frontend -->
   <div class="panel" id="purchasingPanel"
        th:attr="data-currency=${settlement.currency},
                 data-payout=${settlement.finalPayout},
-                data-maturity=${#temporals.format(settlement.maturityDate, 'yyyy-MM-dd')}">
+                data-maturity=${#temporals.format(settlement.maturityDate, 'yyyy-MM-dd')},
+                data-interest-rate=${settlement.interestRate},
+                data-tax-rate=${settlement.taxRate}">
 
     <div class="panel-header">
       <h2>
@@ -115,7 +120,18 @@
            data-formula-target="#purchasing-power-formula-template"
            th:attr="aria-label=#{settlement.pp.tooltip.title}"></i>
       </h2>
-      <span class="badge text-bg-primary" id="ppRateBadge" style="display: none;">&ndash;</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge text-bg-primary" id="ppRateBadge" style="display: none;">&ndash;</span>
+        <!-- Real Net Yield (Fisher equation): annual deposit return after taxes
+             and expected inflation. Hidden until the inflation estimate arrives;
+             the tooltip trigger uses the shared math-tooltip-template pattern -->
+        <span class="badge text-bg-secondary math-tooltip-trigger" id="ppRealYieldBadge"
+              role="button"
+              data-formula-target="#fisher-formula-template"
+              data-bs-placement="bottom"
+              style="display: none;"
+              th:attr="aria-label=#{settlement.pp.realYield.tooltip.title}">&ndash;</span>
+      </div>
     </div>
 
     <p class="pp-subtitle" th:text="#{settlement.pp.subtitle}">
@@ -257,6 +273,69 @@
 
 </div>
 
+<!-- Hidden templates for the math tooltips. Declared BEFORE the script
+     blocks that reference them: the purchasing-power render fills
+     #fisherInputs/#fisherStatus as soon as the inflation estimate
+     response arrives, which may precede parsing of markup below the
+     scripts. -->
+<div class="d-none">
+  <!-- Template 1 -->
+  <div id="interest-formula-template">
+    <div class="text-start">
+      <div class="py-1">
+        <p class="formula">$$Interest = \frac{I_{rate}}{100 \times D} \sum_{k \in {T}}( A_k \times d_k)$$</p>
+        <p th:utext="#{settlement.formula.legends}">$D$ — days in a year,<br>
+          $T$ — all transactions,<br>
+          $d_k$ — days until maturity,<br>
+          $A_k$ — transaction amount</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template 2 -->
+  <div id="currency-diff-template">
+    <div class="text-start">
+      <div class="py-1">
+        <p class="formula">$$TAX_{total} \sum_{k\in T} I_k \times \frac{tax}{100}$$</p>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Template 3 -->
+  <div id="purchasing-power-formula-template">
+    <div class="text-start">
+      <div class="py-1">
+        <p class="formula">$$PV_{real} = \frac{FV}{(1+i)^n}$$</p>
+        <p th:utext="#{settlement.pp.formula.legends}">$FV$ — expected payout at maturity,<br>
+          $i$ — estimated annual inflation,<br>
+          $n$ — remaining term to maturity,<br>
+          $PV_{real}$ — purchasing power in today's money</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template 4: Real Net Yield (Fisher equation). The formula, the title and
+       the legends are static (rendered by KaTeX/Thymeleaf at page load), while
+       #fisherInputs and #fisherStatus are filled in by the purchasing-power
+       script once the inflation estimate has been fetched -->
+  <div id="fisher-formula-template">
+    <div class="text-start">
+      <div class="py-1">
+        <p class="fw-semibold mb-1" th:text="#{settlement.pp.realYield.tooltip.title}">Real Net Yield (Fisher equation)</p>
+        <p class="formula">$$r_{real} = \frac{1 + r_{net}}{1 + i} - 1$$</p>
+        <p class="mb-1" id="fisherInputs">&ndash;</p>
+        <p class="mb-1" th:utext="#{settlement.pp.realYield.formula.legends}">$r_{nominal}$ — nominal annual interest rate,<br>
+          $tax$ — interest tax rate,<br>
+          $r_{net}$ — net rate after tax,<br>
+          $i$ — expected annual inflation,<br>
+          $r_{real}$ — real net annual yield</p>
+        <p class="mb-0 fw-semibold" id="fisherStatus">&ndash;</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 <!-- Tooltip initialization -->
   const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
@@ -323,7 +402,16 @@
             EUR: /*[[#{home.fv.basis.eur}]]*/ 'euro-area CPI (World Bank)',
             USD: /*[[#{home.fv.basis.usd}]]*/ 'US CPI (StatBureau)'
         },
-        providerFallback: /*[[#{home.fv.basis.fallback}]]*/ 'provider'
+        providerFallback: /*[[#{home.fv.basis.fallback}]]*/ 'provider',
+
+        // Real Net Yield (Fisher equation) badge. The tooltip title and the
+        // formula legends (settlement.pp.realYield.tooltip.title /
+        // settlement.pp.realYield.formula.legends) are consumed server-side
+        // by the hidden #fisher-formula-template above.
+        realYieldBadge: /*[[#{settlement.pp.realYieldBadge}]]*/ 'Real Net Yield: {0} p.a.',
+        realYieldBeats: /*[[#{settlement.pp.realYield.beatsInflation}]]*/ 'Beats expected inflation after tax',
+        realYieldLags: /*[[#{settlement.pp.realYield.lagsInflation}]]*/ 'Below expected inflation after tax',
+        realYieldNeutral: /*[[#{settlement.pp.realYield.neutral}]]*/ 'Matches expected inflation'
     };
 </script>
 <script type="text/javascript">
@@ -335,6 +423,11 @@
         const currency = panel.dataset.currency || '';
         const payout = parseFloat(panel.dataset.payout) || 0;
         const maturityIso = panel.dataset.maturity || '';
+
+        // Contract terms (DepositSettlementDto) for the Real Net Yield badge.
+        // Both rates are annual percentages, e.g. interestRate = 15.00, taxRate = 5.
+        const interestRatePercent = parseFloat(panel.dataset.interestRate) || 0;
+        const taxRatePercent = parseFloat(panel.dataset.taxRate) || 0;
 
         const I18N = window.PP_I18N;
         const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
@@ -352,8 +445,13 @@
         const fmtMoney = new Intl.NumberFormat(I18N.locale, {minimumFractionDigits: 2, maximumFractionDigits: 2});
         const fmtPct = (value) => value.toFixed(2) + '%';
 
+        // Fisher equation input: net nominal annual deposit rate after interest
+        // tax - r_net = r_nominal * (1 - tax/100), as a percentage
+        const rNetPercent = interestRatePercent * (1 - taxRatePercent / 100);
+
         const els = {
             badge: document.getElementById('ppRateBadge'),
+            realYieldBadge: document.getElementById('ppRealYieldBadge'),
             loading: document.getElementById('ppLoading'),
             unavailable: document.getElementById('ppUnavailable'),
             unavailableText: document.getElementById('ppUnavailableText'),
@@ -385,6 +483,9 @@
 
         function showUnavailable() {
             showState('unavailable');
+            // No inflation estimate -> the Real Net Yield badge stays hidden:
+            // there is no expected inflation i to evaluate the Fisher equation
+            els.realYieldBadge.style.display = 'none';
             els.unavailableText.textContent = fmt(I18N.unavailable, currency,
                 I18N.basis[currency] || I18N.providerFallback);
         }
@@ -422,6 +523,67 @@
             els.erosions[key].textContent = fmt(I18N.erosion, erosionText);
         }
 
+        // Real Net Yield (Fisher equation): the annual deposit return after
+        // taxes and expected inflation -
+        //     r_real = (1 + r_net) / (1 + i) - 1
+        // where r_net = r_nominal * (1 - tax/100) and i = expected annual
+        // inflation (bootstrap mean) of the deposit currency. Unlike the
+        // scenario cards, this badge stays visible for matured deposits too:
+        // it reflects how the contract terms perform against expected
+        // inflation, independent of the remaining term.
+        function renderRealYield(expectedInflationPercent) {
+            const iExpected = expectedInflationPercent / 100;
+            const rRealPercent = ((1 + rNetPercent / 100) / (1 + iExpected) - 1) * 100;
+
+            // Guard against a pathological estimate (i <= -100% would divide by
+            // zero): without a finite result there is nothing to display
+            if (!isFinite(rRealPercent)) {
+                els.realYieldBadge.style.display = 'none';
+                return;
+            }
+
+            // Round to 2 decimals for display; classify on the rounded value so
+            // the sign shown always matches the success/danger/secondary state.
+            // Math.round(±0.004 * 100)/100 yields ±0 -> neutral "0.00%"
+            const rounded = Math.round(rRealPercent * 100) / 100;
+            const valueText = (rounded > 0 ? '+' : '') + rounded.toFixed(2) + '%';
+
+            let cls, statusKey;
+            if (rounded > 0) {
+                cls = 'text-bg-success';
+                statusKey = 'realYieldBeats';
+            } else if (rounded < 0) {
+                cls = 'text-bg-danger';
+                statusKey = 'realYieldLags';
+            } else {
+                cls = 'text-bg-secondary';
+                statusKey = 'realYieldNeutral';
+            }
+
+            const badge = els.realYieldBadge;
+            badge.textContent = fmt(I18N.realYieldBadge, valueText);
+            badge.classList.remove('text-bg-success', 'text-bg-danger', 'text-bg-secondary');
+            badge.classList.add(cls);
+
+            // Fill the dynamic parts of the Fisher tooltip: the computed
+            // after-tax rate r_net and the expected inflation i, plus the
+            // plain-language takeaway (variables are explained by the legends
+            // rendered inside #fisher-formula-template). Resolved at render
+            // time for robustness; the template container is declared before
+            // this script block.
+            const fisherInputs = document.getElementById('fisherInputs');
+            const fisherStatus = document.getElementById('fisherStatus');
+            if (fisherInputs) {
+                fisherInputs.innerHTML = 'r<sub>net</sub> = ' + fmtPct(rNetPercent)
+                    + ' &middot; i = ' + fmtPct(expectedInflationPercent);
+            }
+            if (fisherStatus) {
+                fisherStatus.textContent = I18N[statusKey];
+            }
+
+            badge.style.display = '';
+        }
+
         function render(estimate) {
             const rates = ratesFrom(estimate);
 
@@ -431,6 +593,10 @@
             renderScenario('pessimistic', rates.pessimistic);
             renderScenario('expected', rates.expected);
             renderScenario('optimistic', rates.optimistic);
+
+            // Real Net Yield badge vs. the baseline (expected) inflation
+            // forecast of the deposit currency
+            renderRealYield(estimate.sampleMeanPercent);
 
             // Estimate provenance (same payload as the home page projection)
             // plus the discounting details of this particular payout
@@ -460,46 +626,6 @@
             .catch(() => showUnavailable());
     })();
 </script>
-
-
-<!-- Container holding hidden templates for tooltips -->
-<div class="d-none">
-  <!-- Template 1 -->
-  <div id="interest-formula-template">
-    <div class="text-start">
-      <div class="py-1">
-        <p class="formula">$$Interest = \frac{I_{rate}}{100 \times D} \sum_{k \in {T}}( A_k \times d_k)$$</p>
-        <p th:utext="#{settlement.formula.legends}">$D$ — days in a year,<br>
-          $T$ — all transactions,<br>
-          $d_k$ — days until maturity,<br>
-          $A_k$ — transaction amount</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Template 2 -->
-  <div id="currency-diff-template">
-    <div class="text-start">
-      <div class="py-1">
-        <p class="formula">$$TAX_{total} \sum_{k\in T} I_k \times \frac{tax}{100}$$</p>
-
-      </div>
-    </div>
-  </div>
-
-  <!-- Template 3 -->
-  <div id="purchasing-power-formula-template">
-    <div class="text-start">
-      <div class="py-1">
-        <p class="formula">$$PV_{real} = \frac{FV}{(1+i)^n}$$</p>
-        <p th:utext="#{settlement.pp.formula.legends}">$FV$ — expected payout at maturity,<br>
-          $i$ — estimated annual inflation,<br>
-          $n$ — remaining term to maturity,<br>
-          $PV_{real}$ — purchasing power in today's money</p>
-      </div>
-    </div>
-  </div>
-</div>
 
 
 <!-- 2. KaTeX JS and Auto-Render Extension -->
