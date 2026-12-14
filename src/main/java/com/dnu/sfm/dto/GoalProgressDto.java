@@ -37,6 +37,15 @@ import java.util.List;
  *       remains (target date today or past) - nothing can be saved "per
  *       year" over a zero horizon.</li>
  * </ul>
+ * <p>
+ * <b>Baseline re-anchoring.</b> {@code targetAmountToday} (and every figure
+ * derived from it) is expressed in <b>today's</b> purchasing power: the
+ * stored {@code FinancialGoal#getTargetAmountToday()} is anchored at
+ * {@link #baselineDate} and is compounded by the Expected scenario's
+ * inflation rate over {@code days(baselineDate, today)} before it is used.
+ * Without an inflation estimate the stored amount is shown as-is (no
+ * adjustment is possible), which {@code inflationAvailable = false} makes
+ * visible to the view.
  *
  * @param id                          primary key of the goal
  * @param name                        short goal name
@@ -44,16 +53,26 @@ import java.util.List;
  *                                    none)
  * @param currency                    purchasing-power currency; every monetary
  *                                    figure below is expressed in it
- * @param createdAt                   baseline date (t = 0) the target amount's
- *                                    purchasing power is anchored to
+ * @param createdAt                   date the goal was created (historical
+ *                                    record; the purchasing-power anchor is
+ *                                    {@link #baselineDate})
+ * @param baselineDate                baseline date (t = 0) the stored target
+ *                                    amount's purchasing power is anchored
+ *                                    to (set at creation, refreshed when an
+ *                                    edit changes the target amount)
  * @param targetDate                  deadline of the goal
  * @param status                      lifecycle state
  * @param remainingYears              remaining horizon in years:
  *                                    {@code max(0, days(today, targetDate)) / 365}
  *                                    (Actual/365); {@code 0} once the target
  *                                    date has arrived
- * @param targetAmountToday           the goal's cost in today's money
- *                                    (PV_target), 2 decimals
+ * @param targetAmountToday           the goal's cost in <b>today's</b> money
+ *                                    (PV_target) - the stored baseline amount
+ *                                    re-anchored to today with the Expected
+ *                                    scenario's inflation over
+ *                                    {@code days(baselineDate, today)}; shown
+ *                                    unadjusted without an estimate;
+ *                                    2 decimals
  * @param currentSavedToday           value of the linked allocations in
  *                                    today's money (PV_saved), 2 decimals;
  *                                    {@code null} when an account cannot be
@@ -72,9 +91,11 @@ import java.util.List;
  *                                    whole gap when the horizon is shorter
  *                                    than one month); {@code null} when the
  *                                    savings cannot be valued
- * @param requiredAnnualSavingsToday  {@code gap / n} in today's money;
- *                                    {@code null} when the savings cannot be
- *                                    valued or no time remains
+ * @param requiredAnnualSavingsToday  {@code gap / n} in today's money (the
+ *                                    whole gap when the horizon is shorter
+ *                                    than one year); {@code null} when the
+ *                                    savings cannot be valued or no time
+ *                                    remains
  * @param allocations                 per-account valuation rows, ordered like
  *                                    the goal's stored allocations
  * @param inflationAvailable          whether a bootstrap inflation estimate
@@ -88,8 +109,9 @@ import java.util.List;
  * @param optimistic                  projection at the lower inflation bound,
  *                                    or {@code null} when unavailable
  * @param trajectory                  one point per whole year of the horizon
- *                                    ({@code t = 0 .. ceil(n)}); never
- *                                    {@code null}
+ *                                    ({@code t = 0 .. floor(n)}) plus the
+ *                                    exact horizon end when fractional;
+ *                                    never {@code null}
  */
 public record GoalProgressDto(
         Long id,
@@ -97,6 +119,7 @@ public record GoalProgressDto(
         String description,
         Currency currency,
         LocalDate createdAt,
+        LocalDate baselineDate,
         LocalDate targetDate,
         GoalStatus status,
         double remainingYears,

@@ -12,9 +12,10 @@ import java.util.Map;
  * accounts per currency plus the current value of the precious metal holdings.
  *
  * <p>The same principal-only rules as {@link PortfolioSummaryDto} apply: for
- * deposit accounts the {@code balance} field never contains accrued interest
- * (interest is tracked separately in {@code DepositAccount.accruedInterest}),
- * and precious metal accounts are excluded from the money balances entirely
+ * deposit accounts the {@code balance} field never contains interest (it is
+ * not guaranteed until the maturity close settles the payout into cash; the
+ * {@code DepositAccount.accruedInterest} column stays zero as a lifecycle
+ * placeholder), and precious metal accounts are excluded from the money balances entirely
  * (their holdings are valued at the current NBU accounting prices, see
  * {@code metalValueInUah}), so the totals represent the current amount without
  * interest.</p>

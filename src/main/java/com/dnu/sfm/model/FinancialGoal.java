@@ -28,7 +28,7 @@ import java.util.List;
  * the user states how much money the goal costs at the moment of creation
  * (e.g., "an apartment costs 1,000,000 UAH today") and by which target date
  * the goal should be achieved. Because the target amount is anchored to the
- * purchasing power of {@link #createdAt}, a later planning step can project
+ * purchasing power of {@link #baselineDate}, a later planning step can project
  * it onto the target date by applying inflation, while progress tracking
  * compares it against the <b>current</b> money stored in the linked accounts.
  * <p>
@@ -76,10 +76,20 @@ public class FinancialGoal {
     private String description;
 
     /**
-     * Target cost expressed in <b>today's purchasing power</b> at
-     * {@link #createdAt} (e.g., 1000000.0000). This is the real-terms anchor:
-     * the nominal amount needed on {@link #targetDate} is projected from it
-     * by applying inflation between the two dates.
+     * Target cost expressed in the purchasing power of
+     * {@link #baselineDate} (e.g., 1000000.0000). This is the real-terms
+     * anchor: the nominal amount needed on {@link #targetDate} is projected
+     * from it by applying inflation between the two dates.
+     * <p>
+     * <b>Baseline contract.</b> The amount is only meaningful together with
+     * its anchor date: it is anchored at creation time ({@code baselineDate =
+     * createdAt}) and re-anchored to the edit date whenever a later update
+     * changes the value (the user re-states "what it costs today"). Progress
+     * tracking therefore always re-expresses the stored amount into
+     * <b>today's</b> purchasing power by compounding inflation over
+     * {@code days(effectiveBaselineDate, today)} before it is compared with
+     * the current savings - see
+     * {@code FinancialGoalServiceImpl}.
      */
     @Column(name = "target_amount_today", nullable = false, precision = 19, scale = 4)
     private BigDecimal targetAmountToday;
@@ -94,11 +104,25 @@ public class FinancialGoal {
     private Currency currency;
 
     /**
-     * Baseline date (t = 0) at which "current money" purchasing power was
-     * anchored; inflation projections start from this date.
+     * Date the goal was created; kept as a historical record. It doubles as
+     * the initial purchasing-power baseline - see {@link #baselineDate}.
      */
     @Column(name = "created_at", nullable = false)
     private LocalDate createdAt;
+
+    /**
+     * Baseline date (t = 0) at which {@link #targetAmountToday}'s purchasing
+     * power was last anchored; inflation projections start from this date.
+     * Set to the creation date and refreshed to the edit date whenever an
+     * update changes the target amount (the form always states the cost in
+     * <b>today's</b> money).
+     * <p>
+     * The column is nullable so a schema upgrade can add it to pre-existing
+     * rows; {@link #getEffectiveBaselineDate()} falls back to
+     * {@link #createdAt} while it is {@code null}.
+     */
+    @Column(name = "baseline_date")
+    private LocalDate baselineDate;
 
     /**
      * Deadline by which the goal should be achieved; strictly after
@@ -145,8 +169,9 @@ public class FinancialGoal {
      * @param targetAmountToday target cost in today's purchasing power, must
      *                          be strictly positive
      * @param currency          purchasing-power currency, must be non-null
-     * @param createdAt         baseline date (t = 0) of the purchasing power,
-     *                          must be non-null
+     * @param createdAt         creation date, doubling as the baseline date
+     *                          (t = 0) of the purchasing power, must be
+     *                          non-null
      * @param targetDate        deadline, must be strictly after createdAt
      * @throws IllegalArgumentException if the name is blank, the target amount
      *         is not strictly positive, the currency or baseline date is
@@ -180,8 +205,19 @@ public class FinancialGoal {
         this.targetAmountToday = targetAmountToday;
         this.currency = currency;
         this.createdAt = createdAt;
+        this.baselineDate = createdAt;
         this.targetDate = targetDate;
         this.status = GoalStatus.ACTIVE;
+    }
+
+    /**
+     * The date the stored {@link #targetAmountToday} purchasing power is
+     * actually anchored to: {@link #baselineDate} when set, falling back to
+     * {@link #createdAt} for rows created before the dedicated baseline
+     * column existed.
+     */
+    public LocalDate getEffectiveBaselineDate() {
+        return baselineDate != null ? baselineDate : createdAt;
     }
 
     /**
@@ -239,6 +275,7 @@ public class FinancialGoal {
                 ", targetAmountToday=" + targetAmountToday +
                 ", currency=" + currency +
                 ", createdAt=" + createdAt +
+                ", baselineDate=" + baselineDate +
                 ", targetDate=" + targetDate +
                 ", status=" + status +
                 ", version=" + version +

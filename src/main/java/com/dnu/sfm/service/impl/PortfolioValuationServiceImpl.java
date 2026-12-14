@@ -83,8 +83,11 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
 
         // Principal per currency, initialized with every currency of the Currency
         // enum so the view can render a complete breakdown. Deposit interest is
-        // deliberately excluded: it is stored in DepositAccount.accruedInterest
-        // and never part of Account.balance. Precious metal accounts are excluded
+        // deliberately excluded: it is not guaranteed until the maturity close
+        // settles principal + net settlement interest into cash (it is computed
+        // dynamically by DepositInterestCalculatorService; the
+        // DepositAccount.accruedInterest column stays zero) and is never part of
+        // Account.balance before that. Precious metal accounts are excluded
         // as well: their recorded balance reflects the purchase-time prices, so
         // counting them here would double count the metals once they are valued
         // at the current NBU accounting prices below.
@@ -169,10 +172,11 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
         // Principal per currency, initialized with every currency of the Currency
         // enum so the view can render a complete breakdown. The aggregation is
         // identical to getPortfolioSummary(): deposit interest is deliberately
-        // excluded (it lives in DepositAccount.accruedInterest, never part of
-        // Account.balance) and precious metal accounts are skipped, because
-        // their recorded balance reflects purchase-time prices - counting them
-        // here would double count the metals once they are valued at the user
+        // excluded (it is not guaranteed until the maturity close settles the
+        // payout into cash - accruedInterest stays zero and is never part of
+        // Account.balance before that) and precious metal accounts are skipped,
+        // because their recorded balance reflects purchase-time prices - counting
+        // them here would double count the metals once they are valued at the user
         // prices below.
         Map<Currency, BigDecimal> balancesByCurrency = new EnumMap<>(Currency.class);
         for (Currency currency : Currency.values()) {
@@ -267,7 +271,8 @@ public class PortfolioValuationServiceImpl implements PortfolioValuationService 
         // per-currency breakdown. Precious metal accounts are skipped: their
         // weight is valued at the current NBU accounting prices below instead
         // of the recorded purchase-time balances. Deposit interest is excluded
-        // as well (it lives in DepositAccount.accruedInterest, never in
+        // as well (it is not guaranteed until the maturity close settles the
+        // payout into cash; accruedInterest stays zero and never feeds
         // Account.balance).
         Map<Currency, BigDecimal> cashByCurrency = new EnumMap<>(Currency.class);
         Map<Currency, BigDecimal> depositsByCurrency = new EnumMap<>(Currency.class);

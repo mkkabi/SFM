@@ -64,8 +64,10 @@ public interface FinancialGoalService {
      * @throws GoalNotFoundException if no goal exists for the id
      * @throws IllegalArgumentException if a form field violates its contract
      *                                  (target date must be strictly after
-     *                                  the goal's creation date, since the
-     *                                  purchasing-power anchor never moves)
+     *                                  the goal's creation date; changing the
+     *                                  target amount re-anchors the
+     *                                  purchasing-power baseline to the edit
+     *                                  date)
      * @throws com.dnu.sfm.exception.AccountNotFoundException if an allocation
      *                                  references an unknown account
      * @throws IllegalStateException if an allocation would overbook its

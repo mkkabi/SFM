@@ -53,6 +53,7 @@ public class DepositAccountServiceImpl implements DepositAccountService {
     private final DepositAccountRepository depositAccountRepository;
     private final TransactionService transactionService;
     private final DepositInterestCalculatorService depositInterestCalculatorService;
+    private final FinancialGoalStore goalStore;
 
 
 
@@ -156,6 +157,20 @@ public class DepositAccountServiceImpl implements DepositAccountService {
         return savedAccount;
     }
 
+    /**
+     * Closes a matured deposit and transfers the payout (principal + net
+     * settlement interest) to the selected cash account. Because an active
+     * deposit counts only its <b>principal</b> toward financial goals (see
+     * {@link FinancialGoalStore}), the close would otherwise leave any
+     * {@code GoalAccountAllocation} rows of the closed deposit contributing
+     * zero to their goals. After the payout has settled, the goal shares are
+     * re-pointed onto the receiving cash account via
+     * {@link FinancialGoalStore#migrateClosedDepositAllocations(Long, Long)},
+     * up to the percent that account still has free. The migration joins the
+     * close's transaction (REQUIRED propagation), so payout and reallocation
+     * commit atomically - if the migration fails, the whole close rolls back
+     * and nothing is settled, leaving a consistent state to retry from.
+     */
     @Override
     @CacheEvict(value = "depositSettlements", key = "#id")
     public DepositCloseResultDto closeDepositAccountAndTransfer(Long id, Long targetAccountId) {
@@ -239,6 +254,17 @@ public class DepositAccountServiceImpl implements DepositAccountService {
         // deposit and credit (incoming) on the target
         transactionService.recordTransaction(savedDeposit, TransactionType.DEBIT, payout, transferRef);
         transactionService.recordTransaction(savedTarget, TransactionType.CREDIT, payout, transferRef);
+
+        // Goal continuity: re-point the closed deposit's goal allocations onto
+        // the receiving cash account (within its free allocation budget) so the
+        // payout keeps counting toward the goals instead of dropping to zero.
+        // Joins the close's transaction: payout and reallocation commit (or
+        // roll back) atomically, never a settled close with stranded shares.
+        BigDecimal migratedPercent = goalStore.migrateClosedDepositAllocations(id, targetAccountId);
+        if (migratedPercent.signum() > 0) {
+            log.info("Re-pointed {}% of goal allocations from closed deposit id={} onto receiving account id={}",
+                    migratedPercent, id, targetAccountId);
+        }
 
         log.info("Closed deposit account id={} ('{}'): payout {} {} (principal {} + net interest {}) "
                         + "transferred to account id={} ('{}'); deposit status=CLOSED; transferRef={}",

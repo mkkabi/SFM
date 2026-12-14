@@ -51,11 +51,20 @@ import java.math.BigDecimal;
  * @param finalYearMonthlyNominalContribution   the required monthly saving of
  *                                              the <b>final year</b> expressed
  *                                              in that year's (nominal) money:
- *                                              {@code requiredMonthlySavingsToday x (1+r)^n}
- *                                              - contributions start at
- *                                              today's prices and must grow
- *                                              with inflation to keep the
- *                                              same pace;
+ *                                              {@code requiredMonthlySavingsToday x (1+r)^max(0, n-1)}
+ *                                              - the plan assumes a real
+ *                                              (inflation-indexed) monthly
+ *                                              contribution that starts at
+ *                                              {@code gap / (12 x n)} in
+ *                                              today's prices and grows with
+ *                                              inflation every year; the last
+ *                                              full year of the horizon
+ *                                              therefore pays
+ *                                              {@code C_0 x (1+r)^(n-1)},
+ *                                              which is exactly the payment
+ *                                              due during the final 12 months
+ *                                              (not the post-horizon endpoint
+ *                                              value {@code C_0 x (1+r)^n});
  *                                              {@code null} when the required
  *                                              monthly amount is unknown
  */

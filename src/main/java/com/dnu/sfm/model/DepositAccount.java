@@ -37,7 +37,15 @@ public class DepositAccount extends Account {
     private LocalDate maturityDate;
 
     /**
-     * Total interest accrued and credited or waiting to be capitalized.
+     * Lifecycle placeholder for credited interest, kept at zero in the
+     * current model: settlement interest is <b>not</b> stored here but
+     * computed dynamically from the transaction ledger by
+     * {@code DepositInterestCalculatorService} at payout time (it is not
+     * guaranteed until the maturity close). The close
+     * ({@code DepositAccountServiceImpl#closeDepositAccountAndTransfer})
+     * credits the net interest to the balance as a dedicated INTEREST
+     * transaction and zeroes this column; no other code path writes a
+     * non-zero value, so nothing accumulates here.
      */
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal accruedInterest = BigDecimal.ZERO;
