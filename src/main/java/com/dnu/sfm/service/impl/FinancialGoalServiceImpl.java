@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -46,23 +47,40 @@ import java.util.Map;
  * fetch-join repository reads, keeping no SQLite connection busy while the
  * inflation estimate or the NBU rates are being resolved.
  * <p>
- * <b>The financial model.</b> A goal is stated in today's purchasing power
- * (PV_target) with a deadline. With {@code n = max(0, days(today,
- * targetDate)) / 365} (Actual/365) and a scenario's annual inflation rate r:
+ * <b>The financial model.</b> A goal is stated in the purchasing power of its
+ * baseline date (t = 0, {@code FinancialGoal#getEffectiveBaselineDate()}):
+ * the user states what it costs <b>today</b> at creation/edit time and the
+ * stored {@code targetAmountToday} is anchored there. The projection first
+ * re-anchors the stored amount into <b>today's</b> purchasing power -
+ * {@code PV_target = targetAmountToday x (1+r_exp)^e} with
+ * {@code e = max(0, days(baseline, today)) / 365} (Actual/365) and the
+ * Expected scenario rate {@code r_exp} as the best estimate of the
+ * <b>elapsed</b> (historical) inflation - so progress tracking compares
+ * like with like. Without an inflation estimate the stored amount is used
+ * unadjusted. With {@code n = max(0, days(today, targetDate)) / 365} and a
+ * scenario's annual inflation rate r:
  * <ul>
- *   <li>nominal target on the deadline: {@code FV_target = PV_target x (1+r)^n}</li>
+ *   <li>nominal target on the deadline: {@code FV_target = PV_target x (1+r)^n}
+ *       (the elapsed baseline inflation is shared by all scenarios as history;
+ *       the scenarios differ about the future)</li>
  *   <li>current savings in today's money: {@code PV_saved = sum(account
  *       value in goal currency x allocation percent)}</li>
  *   <li>purchasing power of those savings on the deadline (held without
  *       growth): {@code PV_saved / (1+r)^n}</li>
  *   <li>remaining gap in today's money: {@code max(0, PV_target - PV_saved)}</li>
- *   <li>required saving in today's money: {@code C_annual = gap / n},
- *       {@code C_monthly = gap / (n x 12)} (the whole gap when the horizon is
- *       shorter than a month); nominal final-year monthly =
- *       {@code C_monthly x (1+r)^n}</li>
- *   <li>trajectory per whole year {@code t = 0 .. ceil(n)}:
+ *   <li>required saving in today's money (real-indexed contributions starting
+ *       at {@code C_0} and growing with inflation each year):
+ *       {@code C_annual = gap / n} for {@code n >= 1} (the whole gap below a
+ *       year), {@code C_monthly = gap / (12 x n)} for {@code 12 x n >= 1}
+ *       (the whole gap below a month); nominal final-year monthly =
+ *       {@code C_monthly x (1+r)^max(0, n-1)} - the payment actually due
+ *       during the last 12 months, not the post-horizon endpoint value</li>
+ *   <li>trajectory per whole year {@code t = 0 .. floor(n)}:
  *       {@code FV_target(t) = PV_target x (1+r)^t}, real target constant,
- *       {@code PV_saved(t) = PV_saved / (1+r)^t}</li>
+ *       {@code PV_saved(t) = PV_saved / (1+r)^t}; when the horizon is
+ *       fractional, one final point at the exact {@code t = n} (the target
+ *       date) is appended, so the chart never overshoots the deadline and
+ *       its terminal values match the scenario projections</li>
  * </ul>
  * <p>
  * The three scenarios map the bootstrap estimate by inflation severity:
@@ -72,13 +90,17 @@ import java.util.Map;
  * <p>
  * <b>Valuation conventions</b> (identical to {@code PortfolioValuationServiceImpl}):
  * cash and deposit accounts count their principal only
- * ({@code Account.balance}; interest lives in
- * {@code DepositAccount.accruedInterest} and is never counted), precious
- * metal accounts count their physical weight at the latest stored NBU
- * accounting price per gram (GOLD &rarr; XAU, SILVER &rarr; XAG), everything is
- * cross-converted through UAH with an intermediate scale of 10 (HALF_EVEN)
- * and displayed with 2 decimals (HALF_UP). Missing rates/prices leave the
- * affected fields {@code null} - never a misleading partial total.
+ * ({@code Account.balance}) - deposit interest is deliberately never counted,
+ * because it is not guaranteed until the maturity close settles
+ * principal + net interest into a cash account (the settlement interest is
+ * computed dynamically by {@code DepositInterestCalculatorService}; the
+ * {@code DepositAccount.accruedInterest} column stays zero and is a lifecycle
+ * placeholder only), precious metal accounts count their physical weight at
+ * the latest stored NBU accounting price per gram (GOLD &rarr; XAU, SILVER
+ * &rarr; XAG), everything is cross-converted through UAH with an intermediate
+ * scale of 10 (HALF_EVEN) and displayed with 2 decimals (HALF_UP). Missing
+ * rates/prices leave the affected fields {@code null} - never a misleading
+ * partial total.
  */
 @Slf4j
 @Service
@@ -94,6 +116,20 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
      * same convention as {@code PortfolioValuationServiceImpl}.
      */
     private static final int CONVERSION_SCALE = 10;
+
+    /**
+     * Precision of the compounding-factor math ({@code (1+r)^t}) -
+     * {@link MathContext#DECIMAL64}, matching
+     * {@code DepositInterestCalculatorService}.
+     */
+    private static final MathContext GROWTH_MATH_CONTEXT = MathContext.DECIMAL64;
+
+    /**
+     * Tolerance below which a fractional horizon is treated as a whole number
+     * of years (guards the trajectory against double-representation noise on
+     * Actual/365 quotients that are mathematically exact).
+     */
+    private static final double YEARS_EPSILON = 1e-9;
 
     /** Scale of the final user-facing amounts and percentages. */
     private static final int DISPLAY_SCALE = 2;
@@ -226,6 +262,7 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
                     account.getName(),
                     accountTypeLabel(account),
                     account.getCurrency(),
+                    account.getStatus(),
                     allocation.getAllocationPercent(),
                     display(rawInGoalCcy),
                     display(allocatedInGoalCcy)));
@@ -233,36 +270,50 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
         BigDecimal savedRawUsable = valuationComplete ? savedRaw : null;
         BigDecimal savedToday = display(savedRawUsable);
 
-        // --- real-money summary (today's money, scenario-independent) ---
-        BigDecimal targetRaw = goal.getTargetAmountToday();
-        BigDecimal gapRaw = savedRawUsable == null
-                ? null
-                : targetRaw.subtract(savedRawUsable).max(BigDecimal.ZERO);
-        BigDecimal completionPercent = savedRawUsable == null
-                ? null
-                : display(savedRawUsable.multiply(HUNDRED).divide(targetRaw, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
-        BigDecimal monthlyRaw = requiredMonthlyRaw(gapRaw, years);
-        BigDecimal annualRaw = requiredAnnualRaw(gapRaw, years);
-
-        // --- inflation scenario projections ---
+        // --- inflation estimate (loaded first: it re-anchors the target) ---
         InflationEstimateDto estimate = loadInflationEstimate(goal.getCurrency());
         boolean inflationAvailable = estimate != null;
         Double pessimisticRate = inflationAvailable ? estimate.upperBoundPercent() : null;
         Double expectedRate = inflationAvailable ? estimate.sampleMeanPercent() : null;
         Double optimisticRate = inflationAvailable ? estimate.lowerBoundPercent() : null;
 
+        // --- real-money summary (today's money, scenario-independent) ---
+        // The stored target amount is anchored at the goal's baseline date;
+        // re-anchor it into today's purchasing power with the Expected rate
+        // (the best estimate of the inflation that has already elapsed), so
+        // gap/completion compare like with like. Without an estimate the
+        // stored amount is used as-is - the view explains the missing
+        // adjustment through inflationAvailable = false.
+        BigDecimal targetRaw = goal.getTargetAmountToday();
+        double baselineYears = baselineElapsedYears(goal, today);
+        BigDecimal baselineGrowth = inflationAvailable
+                ? growthFactor(expectedRate, baselineYears)
+                : null;
+        BigDecimal targetTodayRaw = baselineGrowth != null
+                ? targetRaw.multiply(baselineGrowth)
+                : targetRaw;
+        BigDecimal gapRaw = savedRawUsable == null
+                ? null
+                : targetTodayRaw.subtract(savedRawUsable).max(BigDecimal.ZERO);
+        BigDecimal completionPercent = savedRawUsable == null
+                ? null
+                : display(savedRawUsable.multiply(HUNDRED).divide(targetTodayRaw, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        BigDecimal monthlyRaw = requiredMonthlyRaw(gapRaw, years);
+        BigDecimal annualRaw = requiredAnnualRaw(gapRaw, years);
+
+        // --- inflation scenario projections (compound from today on) ---
         ScenarioProjectionDto pessimistic = inflationAvailable
-                ? scenarioProjection("Pessimistic", pessimisticRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                ? scenarioProjection("Pessimistic", pessimisticRate, targetTodayRaw, savedRawUsable, years, monthlyRaw)
                 : null;
         ScenarioProjectionDto expected = inflationAvailable
-                ? scenarioProjection("Expected", expectedRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                ? scenarioProjection("Expected", expectedRate, targetTodayRaw, savedRawUsable, years, monthlyRaw)
                 : null;
         ScenarioProjectionDto optimistic = inflationAvailable
-                ? scenarioProjection("Optimistic", optimisticRate, targetRaw, savedRawUsable, years, monthlyRaw)
+                ? scenarioProjection("Optimistic", optimisticRate, targetTodayRaw, savedRawUsable, years, monthlyRaw)
                 : null;
 
-        List<GoalTrajectoryPointDto> trajectory = buildTrajectory(today, years, targetRaw, savedRawUsable,
-                pessimisticRate, expectedRate, optimisticRate);
+        List<GoalTrajectoryPointDto> trajectory = buildTrajectory(today, goal.getTargetDate(), years,
+                targetTodayRaw, savedRawUsable, pessimisticRate, expectedRate, optimisticRate);
 
         return new GoalProgressDto(
                 goal.getId(),
@@ -270,10 +321,11 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
                 goal.getDescription(),
                 goal.getCurrency(),
                 goal.getCreatedAt(),
+                goal.getEffectiveBaselineDate(),
                 goal.getTargetDate(),
                 goal.getStatus(),
                 years,
-                display(targetRaw),
+                display(targetTodayRaw),
                 savedToday,
                 display(gapRaw),
                 completionPercent,
@@ -291,8 +343,9 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
     /**
      * Remaining horizon in years, Actual/365: {@code max(0, days(today,
      * targetDate)) / 365.0}. The projection baseline is today (not the
-     * goal's creation date), and a reached/past deadline yields {@code 0} -
-     * no further compounding or discounting.
+     * goal's baseline date - elapsed inflation is handled by re-anchoring
+     * the target, see {@link #baselineElapsedYears}), and a reached/past
+     * deadline yields {@code 0} - no further compounding or discounting.
      */
     private static double remainingYears(FinancialGoal goal, LocalDate today) {
         long days = ChronoUnit.DAYS.between(today, goal.getTargetDate());
@@ -303,9 +356,30 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
     }
 
     /**
-     * The required monthly saving in today's money: {@code gap / (n x 12)};
-     * when the horizon is shorter than one month the whole gap is due within
-     * the first month. {@code null} when the gap is unknown.
+     * Elapsed time between the goal's purchasing-power baseline (t = 0) and
+     * today, Actual/365: {@code max(0, days(baseline, today)) / 365.0}.
+     * Compounding the stored target amount by this period (with the Expected
+     * scenario rate as the best estimate of already-elapsed inflation)
+     * re-anchors it into today's purchasing power; a baseline of today (or a
+     * legacy row without one) yields {@code 0} - no adjustment.
+     */
+    private static double baselineElapsedYears(FinancialGoal goal, LocalDate today) {
+        LocalDate baseline = goal.getEffectiveBaselineDate();
+        if (baseline == null) {
+            return 0.0;
+        }
+        long days = ChronoUnit.DAYS.between(baseline, today);
+        if (days <= 0) {
+            return 0.0;
+        }
+        return days / 365.0;
+    }
+
+    /**
+     * The required monthly saving in today's money (start of the
+     * real-indexed contribution plan): {@code gap / (n x 12)}; when the
+     * horizon is shorter than one month the whole gap is due within the
+     * first month. {@code null} when the gap is unknown.
      */
     private static BigDecimal requiredMonthlyRaw(BigDecimal gapRaw, double years) {
         if (gapRaw == null) {
@@ -318,25 +392,35 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
     }
 
     /**
-     * The required annual saving in today's money: {@code gap / n};
+     * The required annual saving in today's money: {@code gap / n}; when the
+     * horizon is shorter than one year the whole gap is due within the
+     * horizon itself - dividing by a fractional year would display an
+     * annualized figure larger than the entire remaining gap.
      * {@code null} when the gap is unknown or no time remains.
      */
     private static BigDecimal requiredAnnualRaw(BigDecimal gapRaw, double years) {
         if (gapRaw == null || years <= 0.0) {
             return null;
         }
-        return gapRaw.divide(BigDecimal.valueOf(years), CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+        return years >= 1.0
+                ? gapRaw.divide(BigDecimal.valueOf(years), CONVERSION_SCALE, RoundingMode.HALF_EVEN)
+                : gapRaw;
     }
 
     /**
      * One scenario projection: nominal target, purchasing power of the
      * current savings and purchasing-power erosion over the horizon, plus
      * the nominal monthly contribution of the final year.
+     *
+     * @param targetTodayRaw the goal's cost in <b>today's</b> money (already
+     *                       re-anchored from the goal's baseline date)
+     * @param monthlyRaw     required monthly saving in today's money (the
+     *                       {@code C_0} start of the real-indexed plan)
      */
     private ScenarioProjectionDto scenarioProjection(String scenarioName, double annualRatePercent,
-            BigDecimal targetRaw, BigDecimal savedRaw, double years, BigDecimal monthlyRaw) {
+            BigDecimal targetTodayRaw, BigDecimal savedRaw, double years, BigDecimal monthlyRaw) {
         BigDecimal growth = growthFactor(annualRatePercent, years);
-        BigDecimal futureNominal = growth == null ? null : display(targetRaw.multiply(growth));
+        BigDecimal futureNominal = growth == null ? null : display(targetTodayRaw.multiply(growth));
         BigDecimal projectedPurchasingPower = growth == null || savedRaw == null
                 ? null
                 : display(savedRaw.divide(growth, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
@@ -347,9 +431,17 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
                 : display(BigDecimal.ONE
                         .subtract(BigDecimal.ONE.divide(growth, CONVERSION_SCALE, RoundingMode.HALF_EVEN))
                         .multiply(HUNDRED));
-        BigDecimal finalYearMonthly = growth == null || monthlyRaw == null
+        // The plan's monthly contribution is real-indexed: it starts at C_0
+        // (today's money) and grows with inflation each year. The final year
+        // of the horizon therefore pays C_0 x (1+r)^(n-1) - the payment due
+        // during the last 12 months - not the post-horizon endpoint value
+        // C_0 x (1+r)^n, which would belong to year n+1.
+        BigDecimal finalYearGrowth = growth == null
                 ? null
-                : display(monthlyRaw.multiply(growth));
+                : growthFactor(annualRatePercent, Math.max(0.0, years - 1.0));
+        BigDecimal finalYearMonthly = finalYearGrowth == null || monthlyRaw == null
+                ? null
+                : display(monthlyRaw.multiply(finalYearGrowth));
         return new ScenarioProjectionDto(
                 scenarioName,
                 annualRatePercent,
@@ -360,56 +452,116 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
     }
 
     /**
-     * The compounding factor {@code (1+r)^n} as a fixed-point value;
-     * {@code null} when the factor is degenerate (defends the downstream
-     * divisions against the practically impossible case of an unusable rate).
+     * The compounding factor {@code (1+r)^n} as a fixed-point value,
+     * computed deterministically in {@code BigDecimal} (never via a full
+     * {@code double} conversion of the operands): the base
+     * {@code 1 + r/100} stays a {@code BigDecimal}, a whole-number exponent
+     * uses {@link BigDecimal#pow(int, MathContext)} with
+     * {@link MathContext#DECIMAL64} (matching
+     * {@code DepositInterestCalculatorService}) and only a fractional
+     * remainder {@code f = n - floor(n)} falls back to
+     * {@code Math.pow(base, f)} on the base's double value. {@code null}
+     * when the factor is degenerate (defends the downstream divisions
+     * against the practically impossible case of an unusable rate, e.g. a
+     * rate of -100% or below).
      */
     private BigDecimal growthFactor(double annualRatePercent, double years) {
-        double factor = Math.pow(1.0 + annualRatePercent / 100.0, years);
-        if (!Double.isFinite(factor) || factor <= 0.0) {
-            log.warn("Degenerate growth factor for rate {} over {} years - scenario figures not available",
+        if (!Double.isFinite(annualRatePercent) || !Double.isFinite(years)) {
+            log.warn("Degenerate growth factor input (rate={}, years={}) - scenario figures not available",
                     annualRatePercent, years);
             return null;
         }
-        return BigDecimal.valueOf(factor).setScale(CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+        BigDecimal base = BigDecimal.ONE.add(
+                BigDecimal.valueOf(annualRatePercent).divide(HUNDRED, CONVERSION_SCALE, RoundingMode.HALF_EVEN));
+        if (base.signum() <= 0) {
+            log.warn("Degenerate growth base {} for rate {} over {} years - scenario figures not available",
+                    base, annualRatePercent, years);
+            return null;
+        }
+        try {
+            BigDecimal factor;
+            int wholeYears = (int) Math.floor(years);
+            if (years <= 0.0) {
+                // Defensive: exponents below zero are not reachable today
+                // (remaining years and trajectory offsets are clamped at 0),
+                // so fall back to the double path instead of a negative pow.
+                factor = BigDecimal.valueOf(Math.pow(base.doubleValue(), years));
+            } else {
+                factor = base.pow(wholeYears, GROWTH_MATH_CONTEXT);
+                double fraction = years - wholeYears;
+                if (fraction > 0.0) {
+                    factor = factor.multiply(BigDecimal.valueOf(Math.pow(base.doubleValue(), fraction)));
+                }
+            }
+            if (factor.signum() <= 0 || !Double.isFinite(factor.doubleValue())) {
+                log.warn("Degenerate growth factor {} for rate {} over {} years - scenario figures not available",
+                        factor, annualRatePercent, years);
+                return null;
+            }
+            return factor.setScale(CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+        } catch (ArithmeticException | NumberFormatException ex) {
+            log.warn("Could not compute growth factor for rate {} over {} years: {} - scenario figures not available",
+                    annualRatePercent, years, ex.getMessage());
+            return null;
+        }
     }
 
     /**
-     * One trajectory point per whole year {@code t = 0 .. ceil(n)}. The real
-     * target is always filled; scenario fields are {@code null} without an
-     * inflation estimate and the eroded-savings series additionally without
-     * a valuation.
+     * One trajectory point per whole year {@code t = 0 .. floor(n)}, plus a
+     * final point at the exact horizon {@code t = n} (the target date, with
+     * its calendar year) when the horizon is fractional - so the terminal
+     * values match the scenario projections and never overshoot the
+     * deadline. The real target is always filled; scenario fields are
+     * {@code null} without an inflation estimate and the eroded-savings
+     * series additionally without a valuation.
      */
-    private List<GoalTrajectoryPointDto> buildTrajectory(LocalDate today, double years, BigDecimal targetRaw,
-            BigDecimal savedRaw, Double pessimisticRate, Double expectedRate, Double optimisticRate) {
-        int lastOffset = (int) Math.ceil(years);
-        List<GoalTrajectoryPointDto> points = new ArrayList<>(lastOffset + 1);
-        for (int t = 0; t <= lastOffset; t++) {
-            points.add(new GoalTrajectoryPointDto(
-                    t,
-                    today.plusYears(t).getYear(),
-                    display(targetRaw),
-                    nominalTarget(targetRaw, expectedRate, t),
-                    nominalTarget(targetRaw, pessimisticRate, t),
-                    nominalTarget(targetRaw, optimisticRate, t),
-                    erodedSavings(savedRaw, expectedRate, t),
-                    erodedSavings(savedRaw, pessimisticRate, t),
-                    erodedSavings(savedRaw, optimisticRate, t)));
+    private List<GoalTrajectoryPointDto> buildTrajectory(LocalDate today, LocalDate targetDate, double years,
+            BigDecimal targetTodayRaw, BigDecimal savedRaw,
+            Double pessimisticRate, Double expectedRate, Double optimisticRate) {
+        int lastWholeYear = (int) Math.floor(years);
+        boolean hasTerminalPoint = years - lastWholeYear > YEARS_EPSILON;
+        List<GoalTrajectoryPointDto> points = new ArrayList<>(lastWholeYear + 2);
+        for (int t = 0; t <= lastWholeYear; t++) {
+            points.add(trajectoryPoint(t, today.plusYears(t).getYear(), targetTodayRaw, savedRaw,
+                    pessimisticRate, expectedRate, optimisticRate));
+        }
+        if (hasTerminalPoint) {
+            // The exact horizon end lands on the target date - use its
+            // calendar year and the exact fractional exponent so the
+            // terminal values equal the scenario projections' horizon row.
+            points.add(trajectoryPoint(years, targetDate.getYear(), targetTodayRaw, savedRaw,
+                    pessimisticRate, expectedRate, optimisticRate));
         }
         return points;
     }
 
+    /** One trajectory point at the given (whole or fractional) year offset. */
+    private GoalTrajectoryPointDto trajectoryPoint(double yearOffset, int calendarYear,
+            BigDecimal targetTodayRaw, BigDecimal savedRaw,
+            Double pessimisticRate, Double expectedRate, Double optimisticRate) {
+        return new GoalTrajectoryPointDto(
+                yearOffset,
+                calendarYear,
+                display(targetTodayRaw),
+                nominalTarget(targetTodayRaw, expectedRate, yearOffset),
+                nominalTarget(targetTodayRaw, pessimisticRate, yearOffset),
+                nominalTarget(targetTodayRaw, optimisticRate, yearOffset),
+                erodedSavings(savedRaw, expectedRate, yearOffset),
+                erodedSavings(savedRaw, pessimisticRate, yearOffset),
+                erodedSavings(savedRaw, optimisticRate, yearOffset));
+    }
+
     /** {@code PV_target x (1+r)^t} for one trajectory point. */
-    private BigDecimal nominalTarget(BigDecimal targetRaw, Double annualRatePercent, int yearOffset) {
+    private BigDecimal nominalTarget(BigDecimal targetTodayRaw, Double annualRatePercent, double yearOffset) {
         if (annualRatePercent == null) {
             return null;
         }
         BigDecimal growth = growthFactor(annualRatePercent, yearOffset);
-        return growth == null ? null : display(targetRaw.multiply(growth));
+        return growth == null ? null : display(targetTodayRaw.multiply(growth));
     }
 
     /** {@code PV_saved / (1+r)^t} for one trajectory point. */
-    private BigDecimal erodedSavings(BigDecimal savedRaw, Double annualRatePercent, int yearOffset) {
+    private BigDecimal erodedSavings(BigDecimal savedRaw, Double annualRatePercent, double yearOffset) {
         if (savedRaw == null || annualRatePercent == null) {
             return null;
         }
@@ -426,10 +578,13 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
     /**
      * Current value of one allocated account in UAH, or {@code null} when it
      * cannot be valued. Cash/deposit accounts: principal only - deposit
-     * interest is stored separately ({@code DepositAccount.accruedInterest})
-     * and is deliberately never counted. Precious metal accounts: physical
-     * weight at the latest stored NBU accounting price per gram - the
-     * recorded purchase-time balance is deliberately never used.
+     * interest is deliberately never counted because it is not guaranteed
+     * until the maturity close settles the payout into a cash account (it is
+     * computed dynamically by {@code DepositInterestCalculatorService}; the
+     * {@code DepositAccount.accruedInterest} column stays zero and is never
+     * an accumulating figure). Precious metal accounts: physical weight at
+     * the latest stored NBU accounting price per gram - the recorded
+     * purchase-time balance is deliberately never used.
      */
     private BigDecimal accountValueInUah(Account account, ValuationContext context) {
         if (account == null) {

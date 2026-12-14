@@ -3,12 +3,15 @@ package com.dnu.sfm.dto;
 import java.math.BigDecimal;
 
 /**
- * One yearly point of the multi-year trajectory of a financial goal - the
+ * One point of the multi-year trajectory of a financial goal - the
  * data behind the progress chart. Points are emitted for every whole year
- * {@code t = 0 .. ceil(n)} of the remaining horizon
- * ({@code n = days(today, targetDate) / 365}, Actual/365), so the last point
- * reaches slightly past the target date when the horizon is not a whole
- * number of years.
+ * {@code t = 0 .. floor(n)} of the remaining horizon
+ * ({@code n = days(today, targetDate) / 365}, Actual/365); when the horizon
+ * is fractional, one final point is appended at the exact horizon end
+ * {@code yearOffset = n}, carrying the target date's calendar year - the
+ * trajectory therefore never overshoots the target date and its terminal
+ * values match the scenario projections' horizon figures
+ * ({@code ScenarioProjectionDto#futureNominalTarget}).
  * <p>
  * Three series are tracked per point:
  * <ul>
@@ -28,10 +31,16 @@ import java.math.BigDecimal;
  * case) and the eroded-savings fields are additionally {@code null} when the
  * linked accounts could not be valued. The real target is always present.
  *
- * @param yearOffset                        whole years from today
+ * @param yearOffset                        years from today; whole numbers
+ *                                          for the yearly points
  *                                          (0 = today, 1 = in one year, ...)
+ *                                          and the exact fractional horizon
+ *                                          length (e.g. 1.1) for the
+ *                                          terminal target-date point
  * @param calendarYear                      the calendar year the offset lands
- *                                          in (e.g. 2027)
+ *                                          in (e.g. 2027); the terminal
+ *                                          point uses the target date's
+ *                                          calendar year
  * @param realTargetToday                   the goal's cost in today's money,
  *                                          identical on every point
  * @param nominalTargetExpected             nominal goal cost at this point
@@ -54,7 +63,7 @@ import java.math.BigDecimal;
  *                                          scenario, or {@code null}
  */
 public record GoalTrajectoryPointDto(
-        int yearOffset,
+        double yearOffset,
         int calendarYear,
         BigDecimal realTargetToday,
         BigDecimal nominalTargetExpected,

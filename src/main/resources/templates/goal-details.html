@@ -41,7 +41,8 @@
                 <small class="text-muted">
                   <i class="bi bi-calendar-check me-1"></i>
                   <span th:text="#{goals.details.created}">Baseline:</span>
-                  <span class="fw-semibold" th:text="${goal.createdAt}">2026-01-01</span>
+                  <span class="fw-semibold"
+                        th:text="${goal.baselineDate != null ? goal.baselineDate : goal.createdAt}">2026-01-01</span>
                   <span class="mx-1">&middot;</span>
                   <i class="bi bi-calendar-event me-1"></i>
                   <span th:text="#{goals.details.targetDate}">Target date:</span>
@@ -401,7 +402,12 @@
             </thead>
             <tbody>
             <tr th:each="row : ${goal.allocations}">
-              <td class="fw-semibold" th:text="${row.accountName()}">Account Name</td>
+              <td class="fw-semibold">
+                <span th:text="${row.accountName()}">Account Name</span>
+                <span th:if="${row.accountStatus() != null and row.accountStatus().name() != 'ACTIVE'}"
+                      class="badge text-bg-warning ms-1"
+                      th:text="#{goals.details.allocations.inactive(${row.accountStatus().name()})}">Account is CLOSED</span>
+              </td>
               <td class="text-center">
                 <span th:switch="${row.accountType()}">
                   <span th:case="Deposit" class="badge text-bg-info" th:text="#{common.type.deposit}">Deposit</span>
@@ -605,9 +611,14 @@
                                     return '';
                                 }
                                 const point = traj[items[0].dataIndex];
-                                const suffix = point.yearOffset === 1
+                                // Whole years render as integers; the terminal
+                                // target-date point carries the exact fractional
+                                // horizon (e.g. 1.1 years from today).
+                                const offset = Number(point.yearOffset);
+                                const offsetText = Number.isInteger(offset) ? offset : offset.toFixed(1);
+                                const suffix = offset === 1
                                         ? I18N.tooltipAfterOne
-                                        : i18nFmt(I18N.tooltipAfter, point.yearOffset);
+                                        : i18nFmt(I18N.tooltipAfter, offsetText);
                                 return i18nFmt(I18N.tooltipYear, point.calendarYear) + ' \u00B7 ' + suffix;
                             },
                             label: (item) => (item.parsed.y == null

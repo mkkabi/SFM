@@ -24,9 +24,12 @@ public interface PortfolioValuationService {
      * accounts at the current NBU accounting prices per gram.
      *
      * <p>Only the principal is counted: deposit account balances never include
-     * accrued interest (interest is held separately in
-     * {@code DepositAccount.accruedInterest}), so the money totals represent
-     * the current amount without interest. Precious metal accounts are excluded
+     * interest - interest is not guaranteed until the deposit is closed at
+     * maturity, when the settlement interest (computed dynamically by
+     * {@code DepositInterestCalculatorService}) is credited and paid out in one
+     * move ({@code DepositAccount.accruedInterest} stays zero and is a lifecycle
+     * placeholder only) - so the money totals represent the current amount
+     * without interest. Precious metal accounts are excluded
      * from the per-currency money balances - their holdings are valued at the
      * current metal prices instead of the recorded purchase-time balances.</p>
      *
@@ -131,8 +134,10 @@ public interface PortfolioValuationService {
      * of every total as well.
      *
      * <p>The same principal-only rules as {@link #getPortfolioSummary()} apply:
-     * deposit account balances never include accrued interest (interest is held
-     * separately in {@code DepositAccount.accruedInterest}), and precious metal
+     * deposit account balances never include interest (it is not guaranteed
+     * until the maturity close settles the payout into cash;
+     * {@code DepositAccount.accruedInterest} stays zero as a lifecycle
+     * placeholder), and precious metal
      * accounts are excluded from the per-currency money balances - their
      * holdings are valued at the current user prices instead of the recorded
      * purchase-time balances.</p>
