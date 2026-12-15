@@ -1,8 +1,12 @@
+<!--/*@thymesVar id="successMessage" type="java.lang.String"*/-->
+<!--/*@thymesVar id="warningMessage" type="java.lang.String"*/-->
+<!--/*@thymesVar id="errorMessage" type="java.lang.String"*/-->
+
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
 <head th:replace="~{elements.html :: head('title.goals')}">
-</head>
+    <title></title></head>
 
 <body>
 
@@ -187,9 +191,11 @@
                                        class="btn btn-sm btn-outline-secondary">
                                         <i class="bi bi-pencil"></i>
                                     </a>
+
+
                                     <button type="button" class="btn btn-sm btn-outline-danger"
                                             data-bs-toggle="modal"
-                                            th:attr="data-bs-target=|#deleteGoalModal${goal.id},title=#{goals.card.deleteAria(${goal.name})},aria-label=#{goals.card.deleteAria(${goal.name})}">
+                                            th:attr="data-bs-target='#deleteGoalModal' + ${goal.id}, title=#{goals.card.deleteAria(${goal.name})}, aria-label=#{goals.card.deleteAria(${goal.name})}">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
