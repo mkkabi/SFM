@@ -87,9 +87,9 @@
                                       class="badge text-bg-light text-dark border" th:text="#{common.type.cash}">Cash / Bank</span>
                             </td>
                             <td class="text-end font-monospace"
-                                th:text="${account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}
-                                        ? |${account.totalWeightGrams} g · ${account.balance} ${account.currency}|
-                                        : |${account.balance} ${account.currency}|">0.00 USD</td>
+                                th:text="${(account instanceof T(com.dnu.sfm.model.PreciousMetalAccount) ? account.totalWeightGrams + ' g · ' : '') + account.balance + ' ' + account.currency}">
+                                0.00 USD
+                            </td>
                             <td class="text-center">
                                 <span th:if="${account.status.name() == 'ACTIVE'}" class="badge text-bg-success" th:text="#{common.status.active}">Active</span>
                                 <span th:if="${account.status.name() == 'FROZEN'}" class="badge text-bg-warning" th:text="#{common.status.frozen}">Frozen</span>
