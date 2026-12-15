@@ -126,41 +126,43 @@
                                     </div>
 
                                     <!-- Key metrics row: gap, required monthly savings, projected nominal target -->
-                                    <div class="row g-2 mt-2">
-                                        <div class="col-4">
-                                            <div class="border rounded-2 p-2 h-100 text-center">
-                                                <div class="text-muted" style="font-size: 0.72rem;"
-                                                     th:text="#{goals.card.gap}">Remaining gap today</div>
-                                                <div class="fw-bold font-monospace small mt-1"
-                                                     th:text="${goal.remainingGapToday != null ? goal.remainingGapToday + ' ' + goal.currency : '—'}">
-                                                    —
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col-4">
-                                            <div class="border rounded-2 p-2 h-100 text-center">
-                                                <div class="text-muted" style="font-size: 0.72rem;"
-                                                     th:text="#{goals.card.monthly}">Required monthly savings today</div>
-                                                <div class="fw-bold font-monospace small mt-1"
-                                                     th:text="${goal.requiredMonthlySavingsToday != null ? goal.requiredMonthlySavingsToday + ' ' + goal.currency : '—'}">
-                                                    —
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="col-4">
-                                            <div class="border rounded-2 p-2 h-100 text-center">
-                                                <div class="text-muted" style="font-size: 0.72rem;"
-                                                     th:text="#{goals.card.nominalTarget}">Nominal target at maturity</div>
-                                                <div class="fw-bold font-monospace small mt-1"
-                                                     th:text="${goal.expected != null and goal.expected.futureNominalTarget() != null
-                                                            ? goal.expected.futureNominalTarget() + ' ' + goal.currency : '—'}">
-                                                    —
-                                                </div>
-                                                <div class="text-muted" style="font-size: 0.68rem;"
-                                                     th:text="#{goals.card.nominalTarget.scenario}">Expected scenario</div>
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.gap}">Remaining gap today</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.remainingGapToday != null ? goal.remainingGapToday + ' ' + goal.currency : '—'}">
+                                                —
                                             </div>
                                         </div>
                                     </div>
+
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.monthly}">Required monthly savings today</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.requiredMonthlySavingsToday != null ? goal.requiredMonthlySavingsToday + ' ' + goal.currency : '—'}">
+                                                —
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.nominalTarget}">Nominal target at maturity</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.expected != null and goal.expected.futureNominalTarget() != null
+                                                            ? goal.expected.futureNominalTarget() + ' ' + goal.currency : '—'}">
+                                                —
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.68rem;"
+                                                 th:text="#{goals.card.nominalTarget.scenario}">Expected scenario</div>
+                                        </div>
+                                    </div>
+
 
                                     <!-- Graceful warning when the currency has no inflation estimate -->
                                     <div th:unless="${goal.inflationAvailable}"
