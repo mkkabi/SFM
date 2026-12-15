@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
 <head th:replace="~{elements.html :: head(${goal.id != null ? 'title.editGoal' : 'title.addGoal'})}">
-</head>
+  <title></title></head>
 
 <body>
 <div th:replace="~{elements.html :: navbar}"></div>
@@ -35,8 +35,11 @@
         </div>
 
         <!-- Form bound to the FinancialGoalFormDto form-backing object -->
-        <form th:action="${goal.id != null} ? @{/goals/{id}/edit(id=${goal.id})} : @{/goals/new}"
-              th:object="${goal}" method="post" novalidate>
+<!--        <form th:action="${goal.id != null} ? @{/goals/{id}/edit(id=${goal.id})} : @{/goals/new}"-->
+<!--              th:object="${goal}" method="post" novalidate>-->
+        <!--    FIX FOR CODE ABOVE    -->
+        <form th:action="@{${goal.id != null ? '/goals/{id}/edit' : '/goals/new'}(id=${goal.id})}"
+                th:object="${goal}" method="post" novalidate>
 
           <!-- Global validation alert: object-level errors + the @AssertTrue duplicate-allocation rule -->
           <div th:if="${#fields.hasGlobalErrors() or #fields.hasErrors('uniqueAllocatedAccounts')}"
@@ -127,18 +130,13 @@
               <div class="d-flex align-items-center flex-wrap gap-1 mt-2" role="group"
                    th:attr="aria-label=#{goals.form.quickLabel}">
                 <span class="text-muted me-1" style="font-size: 0.8rem;" th:text="#{goals.form.quickLabel}">Quick select:</span>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-plus-years="5"
-                        th:attr="aria-label=#{goals.form.quickAria(5)}"
-                        th:text="#{goals.form.quick5}">+5 y</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-plus-years="10"
-                        th:attr="aria-label=#{goals.form.quickAria(10)}"
-                        th:text="#{goals.form.quick10}">+10 y</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-plus-years="20"
-                        th:attr="aria-label=#{goals.form.quickAria(20)}"
-                        th:text="#{goals.form.quick20}">+20 y</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-plus-years="30"
-                        th:attr="aria-label=#{goals.form.quickAria(30)}"
-                        th:text="#{goals.form.quick30}">+30 y</button>
+
+                <button th:each="yrs : ${T(java.util.List).of(5, 10, 20, 30)}"
+                        type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        th:data-plus-years="${yrs}"
+                        th:aria-label="#{goals.form.quickAria(${yrs})}"
+                        th:text="#{${'goals.form.quick' + yrs}}">+5 y</button>
               </div>
               <div class="form-text" th:text="#{goals.form.targetDateHelp}">
                 The deadline by which the goal should be achieved (must be in the future).
@@ -233,9 +231,7 @@
                 </td>
                 <td class="text-center" th:text="${row.accountCurrency}">UAH</td>
                 <td class="text-end font-monospace"
-                    th:text="${acc instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}
-                            ? |${acc.totalWeightGrams} g|
-                            : |${acc.balance} ${acc.currency}|">0.00 UAH</td>
+                    th:text="${acc instanceof T(com.dnu.sfm.model.PreciousMetalAccount) ? acc.totalWeightGrams + ' g' : acc.balance + ' ' + acc.currency}">0.00 UAH</td>
                 <td class="text-end font-monospace text-muted"
                     th:text="${#numbers.formatDecimal(row.maxAvailablePercent, 1, 2)} + '%'">100.00%</td>
                 <td class="text-center">
