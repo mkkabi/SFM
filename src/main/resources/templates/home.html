@@ -1,53 +1,17 @@
+<!--suppress ThymeleafVariablesResolveInspection -->
+
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
 
 <head th:replace="~{elements.html :: head('title.home')}">
-</head>
+    <title></title></head>
 
 <body>
 <div th:replace="~{elements.html :: navbar}"></div>
 
-<style>
-    /* home-3 layout helper: slightly smaller badges inside the sidebar rail */
-    .currency-badge-sm {
-        width: 36px;
-        height: 36px;
-        font-size: 0.9rem;
-    }
-</style>
 
 <div class="container pb-5">
-
-    <!-- ================================================= -->
-    <!--  SLIM TOP STRIP: welcome headline + quick actions  -->
-    <!--  on one line (no bulky banner)                     -->
-    <!-- ================================================= -->
-<!--    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">-->
-<!--        <div>-->
-<!--            <h1 class="fs-3 fw-bold text-dark mb-1" th:text="#{home.welcome.title}">Welcome to Your Financial Overview</h1>-->
-<!--            <p class="text-muted mb-0" th:text="#{home.welcome.subtitle}">-->
-<!--                Track multi-currency cash holdings, monitor term deposits, and analyze your opportunity cost with official NBU rates.-->
-<!--            </p>-->
-<!--        </div>-->
-<!--        <div class="d-flex flex-wrap gap-2">-->
-<!--            <a th:href="@{/accounts}" class="btn btn-primary px-4 py-2">-->
-<!--                <i class="bi bi-wallet2 me-1"></i> <span th:text="#{home.action.viewAccounts}">View All Accounts</span>-->
-<!--            </a>-->
-<!--            <a th:href="@{/cash-accounts/new}" class="btn btn-outline-primary px-3 py-2">-->
-<!--                <i class="bi bi-plus-circle me-1"></i> <span th:text="#{home.action.newCash}">New Cash Account</span>-->
-<!--            </a>-->
-<!--            <a th:href="@{/deposit-accounts/new}" class="btn btn-outline-secondary px-3 py-2">-->
-<!--                <i class="bi bi-bank me-1"></i> <span th:text="#{home.action.newDeposit}">New Deposit Account</span>-->
-<!--            </a>-->
-<!--            <a th:href="@{/precious-metal-accounts/new}" class="btn btn-outline-warning px-3 py-2">-->
-<!--                <i class="bi bi-gem me-1"></i> <span th:text="#{home.action.newMetal}">New Metal Account</span>-->
-<!--            </a>-->
-<!--            <a th:href="@{/precious-metal-accounts/add-metal}" class="btn btn-outline-secondary px-3 py-2">-->
-<!--                <i class="bi bi-arrow-down-up me-1"></i> <span th:text="#{home.action.addMetal}">Add / Withdraw Metal</span>-->
-<!--            </a>-->
-<!--        </div>-->
-<!--    </div>-->
 
     <div class="row g-3">
 
@@ -170,6 +134,7 @@
                                 <input type="number" class="form-control" id="fvAmount" value="0" min="0" step="100"
                                        th:attr="aria-label=#{home.fv.amount.label},title=#{home.fv.amount.label}">
                                 <select class="form-select" id="fvCurrency" style="max-width: 6.5rem;"
+                                        aria-label="Currency"
                                         th:attr="aria-label=#{home.fv.currency.label},title=#{home.fv.currency.label}">
                                     <option value="UAH" selected>UAH</option>
                                     <option value="USD">USD</option>
@@ -1066,7 +1031,7 @@
 
         const SYMBOLS = {UAH: '\u20B4', USD: '$', EUR: '\u20AC'};
 
-        // Per-currency balances injected from the portfolio summary (may be null)
+        // Per-currency balances injected from the portfolio summary (maybe null)
         const balances = (typeof accountBalances === 'object' && accountBalances !== null)
             ? accountBalances : {};
         // Default (UAH) estimate injected inline; other currencies load on demand

@@ -86,6 +86,7 @@
                                         or account instanceof T(com.dnu.sfm.model.PreciousMetalAccount)}"
                                       class="badge text-bg-light text-dark border" th:text="#{common.type.cash}">Cash / Bank</span>
                             </td>
+                            <!--/*@thymesVar id="account" type="com.dnu.sfm.model.PreciousMetalAccount"*/-->
                             <td class="text-end font-monospace"
                                 th:text="${(account instanceof T(com.dnu.sfm.model.PreciousMetalAccount) ? account.totalWeightGrams + ' g · ' : '') + account.balance + ' ' + account.currency}">
                                 0.00 USD

@@ -1,3 +1,5 @@
+<!--suppress ThymeleafVariablesResolveInspection -->
+
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
@@ -243,6 +245,7 @@
                            th:max="${row.maxAvailablePercent > 0 ? row.maxAvailablePercent : 0}"
                            class="form-control text-end"
                            th:errorclass="is-invalid"
+                           aria-label="Allocation share"
                            th:attr="aria-label=#{goals.form.allocations.shareAria(${row.accountName})}"
                            placeholder="0.00">
                     <span class="input-group-text">%</span>

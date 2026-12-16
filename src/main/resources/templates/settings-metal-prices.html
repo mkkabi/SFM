@@ -91,11 +91,16 @@
                     <label class="form-label"
                            th:for="${'pricePerGram' + stat.index}"
                            th:text="#{settings.metalPrices.pricePerGram}">Price per gram</label>
+                    <label for="pricePerGram"
+                           class="form-label"
+                           th:for="${'pricePerGram' + stat.index}"
+                           th:text="#{settings.metalPrices.pricePerGram}">Price per gram</label>
                     <div class="input-group">
                       <span class="input-group-text"><i class="bi bi-tag"></i></span>
                       <input type="number"
                              step="0.0001"
                              min="0.0001"
+                             id="pricePerGram"
                              th:id="${'pricePerGram' + stat.index}"
                              th:field="*{rows[__${stat.index}__].pricePerGram}"
                              class="form-control"
@@ -114,9 +119,14 @@
                     <label class="form-label"
                            th:for="${'currency' + stat.index}"
                            th:text="#{settings.metalPrices.currency}">Currency</label>
+                    <label for="currency"
+                           class="form-label"
+                           th:for="${'currency' + stat.index}"
+                           th:text="#{settings.metalPrices.currency}">Currency</label>
                     <div class="input-group">
                       <span class="input-group-text"><i class="bi bi-currency-exchange"></i></span>
-                      <select th:id="${'currency' + stat.index}"
+                      <select id="currency"
+                              th:id="${'currency' + stat.index}"
                               th:field="*{rows[__${stat.index}__].currency}"
                               class="form-select"
                               th:errorclass="is-invalid">
@@ -141,7 +151,7 @@
                 <span th:if="${row.savedPricePerGram != null and row.savedCurrency != null}"
                       class="d-block"
                       th:text="#{settings.metalPrices.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedPricePerGram, 1, 'COMMA', 4, 'POINT')} + ' ' + ${row.savedCurrency}">
-                        Currently saved: 2,900.0000 USD
+                        Currently, saved: 2,900.0000 USD
                       </span>
               </small>
             </div>

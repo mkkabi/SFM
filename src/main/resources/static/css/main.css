@@ -550,3 +550,11 @@ tr:last-child td {
     vertical-align: middle;
     border: 1px solid rgba(0, 0, 0, 0.25);
 }
+
+
+/* home-3 layout helper: slightly smaller badges inside the sidebar rail */
+.currency-badge-sm {
+    width: 36px;
+    height: 36px;
+    font-size: 0.9rem;
+}
