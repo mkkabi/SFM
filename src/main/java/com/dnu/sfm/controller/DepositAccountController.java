@@ -27,6 +27,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 @Controller
 @RequestMapping("/deposit-accounts")
@@ -113,12 +114,11 @@ public class DepositAccountController {
             DepositAccount account = depositAccountService.getDepositAccountById(id);
             String result;
 
-            switch (operation) {
-                case DEPOSIT -> {
-                    depositAccountService.depositToDepositAccount(id, amount);
-                    result = messages.get("msg.cash.deposited", amount, account.getCurrency());
-                }
-                default -> throw new IllegalArgumentException(messages.get("err.operation.unsupported", operation));
+            if (Objects.requireNonNull(operation) == AccountOperation.DEPOSIT) {
+                depositAccountService.depositToDepositAccount(id, amount);
+                result = messages.get("msg.cash.deposited", amount, account.getCurrency());
+            } else {
+                throw new IllegalArgumentException(messages.get("err.operation.unsupported", operation));
             }
 
             redirectAttributes.addFlashAttribute("successMessage", result);

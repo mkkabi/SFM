@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
      * controller already catches this locally for friendlier in-page messaging.
      */
     @ExceptionHandler(DateTimeParseException.class)
-    public String handleDateParse(DateTimeParseException ex, RedirectAttributes redirectAttributes) {
+    public String handleDateParse(RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage",
                 messages.get("err.date.format"));
         return "redirect:/inflation/nbu/monthly";
@@ -54,8 +54,7 @@ public class GlobalExceptionHandler {
      * flash message instead of a 500.
      */
     @ExceptionHandler(OptimisticLockingFailureException.class)
-    public String handleConcurrentModification(OptimisticLockingFailureException ex,
-                                               RedirectAttributes redirectAttributes) {
+    public String handleConcurrentModification(RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage",
                 messages.get("err.concurrentModification"));
         return "redirect:/accounts";

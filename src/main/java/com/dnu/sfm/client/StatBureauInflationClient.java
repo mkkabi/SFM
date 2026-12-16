@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,7 +28,6 @@ import java.util.regex.Pattern;
 public class StatBureauInflationClient {
 
     private static final Pattern ASPNET_DATE_PATTERN = Pattern.compile("^/Date\\((-?\\d+)(?:[+-]\\d+)?\\)/$");
-    private static final MathContext MC = MathContext.DECIMAL64;
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -80,59 +78,6 @@ public class StatBureauInflationClient {
         }
     }
 
-    /**
-     * Calculates cumulative inflation rate between two dates via StatBureau.
-     * Sanitizes strings containing quotes, commas, and '%' symbols before BigDecimal conversion.
-     */
-    public BigDecimal calculateInflationRate(Currency currency, String startDate, String endDate) {
-        if (currency == null) {
-            return null;
-        }
-
-        try {
-            String rawResponse = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/calculate-inflation-rate-json")
-                            .queryParam("country", currency.getCountrySlug())
-                            .queryParam("start", startDate)
-                            .queryParam("end", endDate)
-                            .build())
-                    .retrieve()
-                    .body(String.class);
-
-            if (rawResponse != null && !rawResponse.isBlank()) {
-                return parseRateString(rawResponse);
-            }
-        } catch (Exception ex) {
-            log.warn("StatBureau calculate-inflation-rate-json failed for {} ({} to {}): {}",
-                    currency, startDate, endDate, ex.getMessage());
-        }
-
-        return null;
-    }
-
-    /**
-     * Fetches the annual inflation rate for a full calendar year.
-     * Tries the remote calculate endpoint first; if unavailable, compounds monthly data as fallback.
-     */
-    public BigDecimal fetchAnnualRate(Currency currency, int year) {
-        if (currency == null) {
-            return null;
-        }
-
-        // 1. Primary approach: StatBureau calculator endpoint (Jan 1 to Dec 1)
-        String startDate = year + "/1/1";
-        String endDate = year + "/12/1";
-        BigDecimal calculated = calculateInflationRate(currency, startDate, endDate);
-
-        if (calculated != null) {
-            return calculated;
-        }
-
-        // 2. Mathematical fallback: Compound (1 + r1)(1 + r2)...(1 + r12) - 1 from monthly data
-        log.info("StatBureau calculate endpoint returned null for {} {}. Falling back to monthly compounding.", currency, year);
-        return computeAnnualRateFromMonthly(currency, year);
-    }
 
     private List<MonthlyInflationStatBureauRecordDto> parseMonthlyRecords(String json) {
         List<MonthlyInflationStatBureauRecordDto> records = new ArrayList<>();
@@ -228,29 +173,4 @@ public class StatBureauInflationClient {
         }
     }
 
-    private BigDecimal computeAnnualRateFromMonthly(Currency currency, int year) {
-        List<MonthlyInflationStatBureauRecordDto> history = getHistoricalInflation(currency);
-        if (history.isEmpty()) {
-            return null;
-        }
-
-        List<MonthlyInflationStatBureauRecordDto> yearRecords = history.stream()
-                .filter(r -> r.month() != null && r.month().getYear() == year)
-                .toList();
-
-        if (yearRecords.isEmpty()) {
-            log.warn("No monthly records found to compound annual inflation for {} in year {}", currency, year);
-            return null;
-        }
-
-        BigDecimal multiplier = BigDecimal.ONE;
-        for (MonthlyInflationStatBureauRecordDto record : yearRecords) {
-            BigDecimal monthlyFraction = record.ratePercent().divide(BigDecimal.valueOf(100), MC);
-            multiplier = multiplier.multiply(BigDecimal.ONE.add(monthlyFraction), MC);
-        }
-
-        return multiplier.subtract(BigDecimal.ONE, MC)
-                .multiply(BigDecimal.valueOf(100), MC)
-                .setScale(4, RoundingMode.HALF_EVEN);
-    }
 }

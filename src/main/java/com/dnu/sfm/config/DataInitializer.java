@@ -27,8 +27,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Slf4j
-//@Component
-//@Profile("!test")
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
@@ -56,15 +54,6 @@ public class DataInitializer implements CommandLineRunner {
                 Currency.UAH,
                 AccountStatus.ACTIVE,
                 now.minusMonths(6)
-        ));
-
-        CashAccount usdSavings = cashAccountService.createCashAccount(new AccountDto(
-                null,
-                "USD Emergency Fund",
-                new BigDecimal("3200.00"),
-                Currency.USD,
-                AccountStatus.ACTIVE,
-                now.minusMonths(4)
         ));
 
         // 2. Create Active Deposit Account (Starts 2 months ago, 12M term -> matures in 10 months)

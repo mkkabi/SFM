@@ -55,11 +55,4 @@ public record MetalTransactionDto(
         return (type == MetalTransactionType.ADD ? "+" : "-") + weightGrams.toPlainString() + " g";
     }
 
-    /** Human-readable label used by the metal history table. */
-    public String typeLabel() {
-        return switch (type) {
-            case ADD -> "ADDED";
-            case WITHDRAW -> "WITHDRAWN";
-        };
-    }
 }

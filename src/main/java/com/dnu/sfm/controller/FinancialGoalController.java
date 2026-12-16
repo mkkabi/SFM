@@ -123,7 +123,7 @@ public class FinancialGoalController {
             return "redirect:/goals";
         } catch (AccountNotFoundException | IllegalArgumentException | IllegalStateException ex) {
             log.warn("Goal creation rejected: {}", ex.getMessage());
-            bindingResult.reject(null, messages.translate(ex.getMessage()));
+            bindingResult.reject("", messages.translate(ex.getMessage()));
             prepareFormModel(model, form, null, percentsOf(submitted));
             return "goal-form";
         }
@@ -262,7 +262,7 @@ public class FinancialGoalController {
             return "redirect:/goals/{id}";
         } catch (AccountNotFoundException | IllegalArgumentException | IllegalStateException ex) {
             log.warn("Goal update rejected: {}", ex.getMessage());
-            bindingResult.reject(null, messages.translate(ex.getMessage()));
+            bindingResult.reject("", messages.translate(ex.getMessage()));
             prepareFormModel(model, form, id, percentsOf(submitted));
             return "goal-form";
         }

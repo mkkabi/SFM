@@ -15,7 +15,6 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 
 /**
  * Data Transfer Object representing a Deposit Account.
@@ -107,26 +106,6 @@ public record DepositAccountDto(
     public boolean isDateRangeValid() {
         LocalDate maturity = computedMaturityDate();
         return startDate == null || termMonths == null || (maturity != null && maturity.isAfter(startDate));
-    }
-
-    /**
-     * Converts a JPA entity to this DTO.
-     */
-    public static DepositAccountDto fromEntity(DepositAccount account) {
-        if (account == null) {
-            return null;
-        }
-        return new DepositAccountDto(
-                account.getId(),
-                account.getName(),
-                account.getBalance(),
-                account.getCurrency(),
-                account.getInterestRate(),
-                account.getTaxRate(),
-                account.getStartDate(),
-                (int) ChronoUnit.MONTHS.between(account.getStartDate(), account.getMaturityDate()),
-                account.getAccruedInterest()
-        );
     }
 
     public DepositAccount toEntity() {

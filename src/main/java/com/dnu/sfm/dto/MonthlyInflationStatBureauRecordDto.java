@@ -6,11 +6,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,7 +32,6 @@ public record MonthlyInflationStatBureauRecordDto(
 ) {
 
     private static final Pattern ASPNET_DATE_PATTERN = Pattern.compile("^/Date\\((-?\\d+)(?:[+-]\\d+)?\\)/$");
-    private static final MathContext PRECISION_CONTEXT = MathContext.DECIMAL64;
     private static final int RATE_SCALE = 4;
     private static final int DISPLAY_SCALE = 2;
 
@@ -69,24 +66,6 @@ public record MonthlyInflationStatBureauRecordDto(
         return new MonthlyInflationStatBureauRecordDto(parsedMonth, parsedRate, formattedRateRaw);
     }
 
-    /**
-     * Converts the date component directly to {@link YearMonth} for persistence into
-     * {@code MonthlyInflationRate.recordDate}.
-     */
-    public YearMonth toYearMonth() {
-        return month != null ? YearMonth.from(month) : null;
-    }
-
-    /**
-     * Returns the monthly growth multiplier factor (1 + rate / 100), useful for
-     * chaining cumulative purchasing power deflators.
-     */
-    public BigDecimal toMultiplier() {
-        return BigDecimal.ONE.add(
-                ratePercent.divide(BigDecimal.valueOf(100), PRECISION_CONTEXT),
-                PRECISION_CONTEXT
-        );
-    }
 
     private static LocalDate parseDate(Object raw) {
         if (raw == null) {

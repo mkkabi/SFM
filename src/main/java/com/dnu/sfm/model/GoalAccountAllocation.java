@@ -43,7 +43,7 @@ import java.time.LocalDate;
  * Note on the unique constraint: SQLite has no {@code ALTER TABLE ADD
  * CONSTRAINT}, and the community dialect's schema exporter therefore skips
  * {@code @UniqueConstraint} silently (the same applies to the unique keys of
- * the pre-existing statbureau/nbu tables). Until the project gains a
+ * the pre-existing stat-bureau/nbu tables). Until the project gains a
  * SQLite-tailored exporter, duplicate protection in production rests on the
  * service layer's lookup-first upsert via
  * {@code findByGoalIdAndAccountId} (safe by construction under the
@@ -76,7 +76,7 @@ public class GoalAccountAllocation {
 
     /**
      * The goal this allocation contributes to. Owning side of the
-     * bidirectional relationship with {@link FinancialGoal#allocations},
+     * bidirectional relationship with {@link FinancialGoal},
      * therefore mandatory.
      */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

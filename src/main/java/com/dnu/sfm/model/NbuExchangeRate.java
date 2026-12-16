@@ -22,7 +22,6 @@ import java.util.Locale;
  * as a row keyed by (rate date, currency code). All later reads - including
  * transactions recorded for past dates - are served from this table first,
  * so the NBU API is only called when the database has no usable data.
- *
  * The rate is the official NBU value in UAH per one unit of the currency.
  */
 @Getter

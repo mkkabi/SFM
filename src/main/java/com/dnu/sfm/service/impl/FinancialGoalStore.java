@@ -244,7 +244,7 @@ public class FinancialGoalStore {
         Account receiving = accountService.getAccountById(receivingAccountId);
         List<GoalAccountAllocation> rows = allocationRepository.findByAccountId(closedDepositAccountId);
         if (rows.isEmpty()) {
-            return BigDecimal.ZERO.setScale(PERCENT_SCALE);
+            return BigDecimal.ZERO.setScale(PERCENT_SCALE, RoundingMode.HALF_UP);
         }
 
         // Free allocation percent of the receiver (never negative): the same

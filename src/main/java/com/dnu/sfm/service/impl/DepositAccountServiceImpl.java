@@ -1,6 +1,5 @@
 package com.dnu.sfm.service.impl;
 
-import com.dnu.sfm.dto.AccountDto;
 import com.dnu.sfm.dto.DepositAccountDto;
 import com.dnu.sfm.dto.DepositCloseResultDto;
 import com.dnu.sfm.dto.DepositSettlementDto;
@@ -28,7 +27,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 @Slf4j
@@ -36,18 +34,6 @@ import java.util.Objects;
 @RequiredArgsConstructor
 @Transactional
 public class DepositAccountServiceImpl implements DepositAccountService {
-
-    /**
-     * Fallback term applied to form-created deposits, which carry no explicit
-     * maturity information in {@link AccountDto}.
-     */
-    private static final int DEFAULT_TERM_MONTHS = 12;
-
-    /** Length of the random suffix of generated account numbers. */
-    private static final int GENERATED_SUFFIX_LENGTH = 8;
-
-    /** Prefix marking an auto-generated deposit account number. */
-    private static final String GENERATED_PREFIX = "DEP-";
 
     private final AccountRepository accountRepository;
     private final DepositAccountRepository depositAccountRepository;
@@ -130,7 +116,7 @@ public class DepositAccountServiceImpl implements DepositAccountService {
         DepositAccount account = getActiveDepositAccount(id);
 
         // Funds are locked until the deposit reaches its maturity date; they stay
-        // reachable afterwards (a strict equality check would brick the deposit
+        // reachable afterward (a strict equality check would brick the deposit
         // if the maturity day passes without a withdrawal).
         LocalDate today = LocalDate.now();
         if (today.isBefore(account.getMaturityDate())) {
@@ -283,30 +269,6 @@ public class DepositAccountServiceImpl implements DepositAccountService {
         );
     }
 
-    @Override
-    @CacheEvict(value = "depositSettlements", key = "#id")
-    public DepositAccount extendMaturityDate(Long id) {
-        DepositAccount account = getDepositAccountById(id);
-
-        long termDays = ChronoUnit.DAYS.between(account.getStartDate(), account.getMaturityDate());
-        if (termDays <= 0) {
-            throw new IllegalArgumentException(
-                    "Cannot extend deposit '" + account.getName() + "': the term between start date ("
-                            + account.getStartDate() + ") and maturity date (" + account.getMaturityDate()
-                            + ") must be positive");
-        }
-
-        // new maturityDate = maturityDate + (maturityDate - startDate), i.e. the term is doubled.
-        // Not a money movement - the balance does not change, so no Transaction is recorded.
-        LocalDate newMaturityDate = account.getMaturityDate().plusDays(termDays);
-        account.setMaturityDate(newMaturityDate);
-        DepositAccount savedAccount = depositAccountRepository.save(account);
-
-        log.info("Extended maturity of deposit account id={} by {} days to {}",
-                id, termDays, savedAccount.getMaturityDate());
-
-        return savedAccount;
-    }
 
     /**
      * Fetches the deposit account and ensures transactions are only allowed on ACTIVE accounts.

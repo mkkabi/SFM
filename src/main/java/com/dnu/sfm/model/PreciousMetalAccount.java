@@ -79,10 +79,4 @@ public abstract class PreciousMetalAccount extends Account {
         setStartDate(startDate);
     }
 
-    /**
-     * Convenience label for logs and messages, e.g. "GoldAccount 'Gold Bars'".
-     */
-    public String describe() {
-        return getClass().getSimpleName() + " '" + getName() + "'";
-    }
 }
