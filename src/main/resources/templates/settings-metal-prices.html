@@ -87,7 +87,7 @@
                   <input type="hidden" th:field="*{rows[__${stat.index}__].metalType}"/>
 
                   <!-- Price per gram (leave empty to keep the saved one) -->
-                  <div class="col-md-5">
+                  <div class="col-md-6">
                     <label class="form-label"
                            th:for="${'pricePerGram' + stat.index}"
                            th:text="#{settings.metalPrices.pricePerGram}">Price per gram</label>
@@ -110,7 +110,7 @@
                   </div>
 
                   <!-- Currency of the price -->
-                  <div class="col-md-3">
+                  <div class="col-md-6">
                     <label class="form-label"
                            th:for="${'currency' + stat.index}"
                            th:text="#{settings.metalPrices.currency}">Currency</label>
@@ -132,18 +132,19 @@
                     </div>
                   </div>
 
-                  <!-- Hint: what an empty field means + the currently saved price -->
-                  <div class="col-md-4 d-flex align-items-center">
-                    <small class="text-muted">
-                      <span th:text="#{settings.metalPrices.keepEmpty}">Leave empty to keep the saved price.</span>
-                      <span th:if="${row.savedPricePerGram != null and row.savedCurrency != null}"
-                            class="d-block"
-                            th:text="#{settings.metalPrices.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedPricePerGram, 1, 'COMMA', 4, 'POINT')} + ' ' + ${row.savedCurrency}">
+                </div>
+
+            <!-- Hint: what an empty field means + the currently saved price -->
+            <div class="d-flex align-items-center">
+              <small class="text-muted">
+                <span th:text="#{settings.metalPrices.keepEmpty}">Leave empty to keep the saved price.</span>
+                <span th:if="${row.savedPricePerGram != null and row.savedCurrency != null}"
+                      class="d-block"
+                      th:text="#{settings.metalPrices.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedPricePerGram, 1, 'COMMA', 4, 'POINT')} + ' ' + ${row.savedCurrency}">
                         Currently saved: 2,900.0000 USD
                       </span>
-                    </small>
-                  </div>
-                </div>
+              </small>
+            </div>
           </div>
 
           <!-- Date of entry (shared by all submitted prices) -->
@@ -191,6 +192,11 @@
     </div>
   </div>
 </div>
+
+<br>
+<br>
+<br>
+<br>
 
 <footer th:replace="~{elements.html :: footer}"></footer>
 
