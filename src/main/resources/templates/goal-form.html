@@ -37,9 +37,6 @@
         </div>
 
         <!-- Form bound to the FinancialGoalFormDto form-backing object -->
-<!--        <form th:action="${goal.id != null} ? @{/goals/{id}/edit(id=${goal.id})} : @{/goals/new}"-->
-<!--              th:object="${goal}" method="post" novalidate>-->
-        <!--    FIX FOR CODE ABOVE    -->
         <form th:action="@{${goal.id != null ? '/goals/{id}/edit' : '/goals/new'}(id=${goal.id})}"
                 th:object="${goal}" method="post" novalidate>
 
