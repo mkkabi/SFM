@@ -152,7 +152,7 @@ public class FinancialGoal {
     /**
      * Accounts backing this goal with their percentage shares. The goal side
      * is the inverse side ({@code mappedBy}), so the owning
-     * {@link GoalAccountAllocation#goal} foreign key always wins; cascading
+     * {@link GoalAccountAllocation} foreign key always wins; cascading
      * persist/remove keeps the allocations alive with their goal, and
      * orphanRemoval deletes rows detached from the list.
      */

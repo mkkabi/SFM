@@ -40,7 +40,8 @@ public class NbuInflationClient {
                             .queryParam("json", "")
                             .build())
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<NbuMonthlyInflationRecordDto>>() {});
+                    .body(new ParameterizedTypeReference<>() {
+                    });
 
             if (records == null || records.isEmpty()) {
                 log.warn("NBU returned 0 inflation records.");
@@ -72,7 +73,8 @@ public class NbuInflationClient {
                             .queryParam("json", "")
                             .build())
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<NbuYearlyInflationRecordDto>>() {});
+                    .body(new ParameterizedTypeReference<>() {
+                    });
 
             if (records == null || records.isEmpty()) {
                 log.warn("NBU returned 0 inflation records.");

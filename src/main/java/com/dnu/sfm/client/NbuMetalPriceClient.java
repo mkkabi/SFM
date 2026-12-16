@@ -61,7 +61,8 @@ public class NbuMetalPriceClient {
                             .queryParam("json", "")
                             .build())
                     .retrieve()
-                    .body(new ParameterizedTypeReference<List<NbuMetalPriceRecordDto>>() {});
+                    .body(new ParameterizedTypeReference<>() {
+                    });
 
             if (records == null || records.isEmpty()) {
                 log.warn("NBU returned 0 metal price records for {} between {} and {}.",

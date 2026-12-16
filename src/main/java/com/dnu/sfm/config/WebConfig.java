@@ -8,6 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.i18n.CookieLocaleResolver;
 import org.springframework.web.servlet.i18n.LocaleChangeInterceptor;
 
+import java.time.Duration;
 import java.util.Locale;
 
 /**
@@ -28,13 +29,14 @@ public class WebConfig implements WebMvcConfigurer {
     /** Cookie that remembers the user's language between visits. */
     public static final String LOCALE_COOKIE_NAME = "app_locale";
 
+    // using Duration instead of deprecated setCookieMaxAge
     @Bean
     public LocaleResolver localeResolver() {
         CookieLocaleResolver resolver = new CookieLocaleResolver(LOCALE_COOKIE_NAME);
         // The site is English by default; Ukrainian is one click away.
         resolver.setDefaultLocale(Locale.ENGLISH);
         // Keep the chosen language for a year.
-        resolver.setCookieMaxAge(60 * 60 * 24 * 365);
+        resolver.setCookieMaxAge(Duration.ofDays(365));
         resolver.setCookiePath("/");
         return resolver;
     }

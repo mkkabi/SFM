@@ -3,7 +3,6 @@ package com.dnu.sfm.dto;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.Currency;
 import com.dnu.sfm.model.MetalType;
-import com.dnu.sfm.model.PreciousMetalAccount;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -74,22 +73,4 @@ public record PreciousMetalAccountDto(
                         BigDecimal.ZERO, null);
         }
 
-        /**
-         * Maps a PreciousMetalAccount entity to a PreciousMetalAccountDto instance.
-         */
-        public static PreciousMetalAccountDto fromEntity(PreciousMetalAccount account) {
-                if (account == null) {
-                        return null;
-                }
-                return new PreciousMetalAccountDto(
-                        account.getId(),
-                        account.getName(),
-                        account.getMetalType(),
-                        account.getCurrency(),
-                        account.getStatus(),
-                        account.getStartDate(),
-                        account.getTotalWeightGrams(),
-                        null
-                );
-        }
 }

@@ -60,14 +60,4 @@ public record TransactionDto(
         return (inflow ? "+" : "-") + amount.toPlainString() + " " + currency;
     }
 
-    /** Human-readable label used by the transaction history table. */
-    public String typeLabel() {
-        return switch (type) {
-            case DEPOSIT -> "DEPOSIT";
-            case WITHDRAWAL -> "WITHDRAWAL";
-            case DEBIT -> "TRANSFER OUT (DEBIT)";
-            case CREDIT -> "TRANSFER IN (CREDIT)";
-            case INTEREST -> "INTEREST EARNED";
-        };
-    }
 }

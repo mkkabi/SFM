@@ -246,12 +246,12 @@ public class HomeController {
     }
 
     @GetMapping({"/interest-calculator", "interest-calc"})
-    public String interestCalculator(Model model) {
+    public String interestCalculator() {
         return "gross-interest";
     }
 
     @GetMapping({"/sample-data"})
-    public String installSampleData(Model model) {
+    public String installSampleData() {
         DataInitializer dataInitializer = new DataInitializer(accountRepository, cashAccountService, depositAccountService, preciousMetalAccountService, transactionService, transferService);
         dataInitializer.run();
 

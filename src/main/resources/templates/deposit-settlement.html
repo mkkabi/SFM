@@ -15,20 +15,6 @@
       <h1 th:text="${settlement.accountName} + ' — ' + #{settlement.suffix}">Deposit Settlement</h1>
       <p th:text="#{settlement.overview(${settlement.accountId})}">Overview</p>
     </div>
-<!--    <div class="btn-group">-->
-<!--      <a th:href="@{/deposit-accounts/{id}/update(id=${settlement.accountId})}" class="btn btn-secondary"-->
-<!--         th:text="#{settlement.manageTopUp}">-->
-<!--        Manage / Top Up-->
-<!--      </a>-->
-<!--      <a th:href="@{/accounts/{id}/transactions(id=${settlement.accountId})}" class="btn btn-secondary"-->
-<!--         th:text="#{settlement.ledgerHistory}">-->
-<!--        Ledger History-->
-<!--      </a>-->
-<!--      <a th:href="@{/accounts}" class="btn btn-primary"-->
-<!--         th:text="#{nav.accounts.all}">-->
-<!--        All Accounts-->
-<!--      </a>-->
-<!--    </div>-->
   </div>
 
   <!-- Key Metrics Grid -->
@@ -239,7 +225,6 @@
         <tr th:each="tranche : ${settlement.tranches}">
           <td th:text="${tranche.depositDate}">2026-01-01</td>
           <td>
-<!--            <span class="badge text-bg-success" th:text="${#messages.msg(tranche.isInitial ? 'settlement.badge.initial' : 'settlement.badge.topUp')}">Initial Deposit</span>-->
             <span class="badge text-bg-success" th:text="${tranche.initial ? #messages.msg('settlement.badge.initial') : #messages.msg('settlement.badge.topUp')}">Initial Deposit</span>
           </td>
           <td class="text-right"
@@ -266,9 +251,6 @@
       </table>
     </div>
 
-<!--    <div class="tax-notice">-->
-<!--      <strong>Tax Withholding Notice:</strong> Taxes (5.00% primary income tax + 3.00% additional levy) are withheld strictly from the gross interest earnings and do not affect the deposited principal. Interest is computed on an Actual/365 simple day-count basis for each tranche.-->
-<!--    </div>-->
   </div>
 
 </div>

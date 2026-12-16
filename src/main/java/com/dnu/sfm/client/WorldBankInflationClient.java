@@ -6,10 +6,10 @@ import com.dnu.sfm.model.Currency;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 
@@ -73,7 +73,7 @@ public class WorldBankInflationClient {
                             .queryParam("format", "json")
                             .build(countryCode, properties.getIndicatorCode()))
                     .retrieve()
-                    .body(List.class);
+                    .body(new ParameterizedTypeReference<>() {});
 
             if (response == null || response.size() < 2 || !(response.get(1) instanceof List<?> dataList)) {
                 log.warn("World Bank returned an unexpected payload for {} in {}", currency, year);
@@ -81,7 +81,8 @@ public class WorldBankInflationClient {
             }
 
             List<WorldBankInflationRecordDto> records = objectMapper.convertValue(
-                    dataList, new TypeReference<List<WorldBankInflationRecordDto>>() {});
+                    dataList, new TypeReference<>() {
+                    });
 
             log.info("Fetched {} World Bank annual inflation record(s) for {} in {}",
                     records.size(), currency, year);
@@ -93,16 +94,4 @@ public class WorldBankInflationClient {
         }
     }
 
-    /**
-     * Single-value convenience accessor kept for backward compatibility:
-     * returns the annual inflation rate (in %) for the currency's economy and
-     * year, or {@code null} when no value is published.
-     */
-    public BigDecimal fetchAnnualInflation(Currency currency, int year) {
-        return fetchAnnualInflationRecords(currency, year).stream()
-                .filter(WorldBankInflationRecordDto::hasValue)
-                .map(WorldBankInflationRecordDto::toRatePercent)
-                .findFirst()
-                .orElse(null);
-    }
 }

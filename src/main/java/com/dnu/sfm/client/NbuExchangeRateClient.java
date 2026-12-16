@@ -30,6 +30,7 @@ public class NbuExchangeRateClient {
                         .queryParam("json", "")
                         .build())
                 .retrieve()
-                .body(new ParameterizedTypeReference<List<ExchangeRate>>() {});
+                .body(new ParameterizedTypeReference<>() {
+                });
     }
 }

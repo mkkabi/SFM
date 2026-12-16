@@ -19,7 +19,7 @@ public record TransferResultDto(
         Currency currency,
         BigDecimal fromBalanceAfter,
         BigDecimal toBalanceAfter,
-        /** Reference shared by the DEBIT/CREDIT legs, visible on the transfer history page. */
+        /* Reference shared by the DEBIT/CREDIT legs, visible on the transfer history page. */
         String transferRef
 ) {
 }

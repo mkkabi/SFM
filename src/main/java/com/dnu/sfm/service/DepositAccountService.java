@@ -59,13 +59,5 @@ public interface DepositAccountService {
      */
     DepositCloseResultDto closeDepositAccountAndTransfer(Long id, Long targetAccountId);
 
-    /**
-     * Prolongs the deposit term: the new maturity date is calculated as
-     * {@code maturityDate + (maturityDate - startDate)}, i.e. the original term is doubled.
-     * <p>
-     * Not offered to users through the web UI - the extend option is hidden
-     * from the user interface; the operation remains available programmatically.
-     */
-    DepositAccount extendMaturityDate(Long id);
 
 }

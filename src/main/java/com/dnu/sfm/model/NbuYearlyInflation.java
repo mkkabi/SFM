@@ -63,7 +63,7 @@ public class NbuYearlyInflation {
     private String tzep;
 
     /**
-     * Commodity group code (e.g., "Total" or "01".."12").
+     * Commodity group code (e.g., "Total" or "01"..."12").
      * Part of the natural business key, therefore mandatory.
      */
     @Column(name = "mcrd081", length = 100, nullable = false)

@@ -147,7 +147,7 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
 
     // ------------------------------------------------------------------
     // CRUD orchestration: transactional store first, projection after the
-    // write has committed - the projection's remote lookups must not run
+    // update has committed - the projection's remote lookups must not run
     // inside a write transaction.
     // ------------------------------------------------------------------
 
@@ -247,7 +247,7 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
             BigDecimal rawInGoalCcy = null;
             BigDecimal allocatedInGoalCcy = null;
             if (valueInUah == null || goalRate == null) {
-                // All-or-nothing: one unvaluable account hides every total
+                // All-or-nothing: one invaluable account hides every total
                 // instead of producing a misleading partial sum.
                 valuationComplete = false;
             } else {

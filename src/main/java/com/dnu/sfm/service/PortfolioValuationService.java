@@ -126,7 +126,7 @@ public interface PortfolioValuationService {
      * Market-price counterpart of {@link #getPortfolioSummary()} for the
      * "Total Balance Market price" block of the home screen: sums the current
      * balances of all money accounts (cash + deposits) grouped by currency
-     * and expresses the whole portfolio in every {@link Currency} at the
+     * and expresses the whole portfolio in every at the
      * market exchange rates the user entered in "Settings &rarr; Exchange
      * Rates" ({@code MarketCurrencyExchange}); the metal weight of all
      * precious metal accounts is valued at the prices the user entered in

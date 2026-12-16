@@ -1,6 +1,5 @@
 package com.dnu.sfm.dto;
 
-import com.dnu.sfm.model.Account;
 import com.dnu.sfm.model.AccountStatus;
 import com.dnu.sfm.model.Currency;
 import jakarta.validation.constraints.DecimalMin;
@@ -59,20 +58,4 @@ public record AccountDto(
                 this(null, "", BigDecimal.ZERO, Currency.USD, AccountStatus.ACTIVE, LocalDate.now());
         }
 
-        /**
-         * Maps an Account entity to an AccountDto instance.
-         */
-        public static AccountDto fromEntity(Account account) {
-                if (account == null) {
-                        return null;
-                }
-                return new AccountDto(
-                        account.getId(),
-                        account.getName(),
-                        account.getBalance(),
-                        account.getCurrency(),
-                        account.getStatus(),
-                        account.getStartDate()
-                );
-        }
 }
