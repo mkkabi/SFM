@@ -15,6 +15,7 @@ import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.repository.DepositAccountRepository;
 import com.dnu.sfm.service.impl.DepositAccountServiceImpl;
 import com.dnu.sfm.service.impl.DepositInterestCalculatorService;
+import com.dnu.sfm.service.impl.FinancialGoalStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,6 +58,9 @@ class DepositAccountServiceCloseTest {
     @Mock
     private DepositInterestCalculatorService depositInterestCalculatorService;
 
+    @Mock
+    private FinancialGoalStore goalStore;
+
     private DepositAccountServiceImpl depositAccountService;
 
     private DepositAccount maturedDeposit;
@@ -65,7 +69,8 @@ class DepositAccountServiceCloseTest {
     @BeforeEach
     void setUp() {
         depositAccountService = new DepositAccountServiceImpl(
-                accountRepository, depositAccountRepository, transactionService, depositInterestCalculatorService);
+                accountRepository, depositAccountRepository, transactionService,
+                depositInterestCalculatorService, goalStore);
 
         maturedDeposit = new DepositAccount(
                 "Term Deposit",
@@ -119,6 +124,7 @@ class DepositAccountServiceCloseTest {
                 .thenReturn(settlement(new BigDecimal("27.25")));
         when(depositAccountRepository.save(any(DepositAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(goalStore.migrateClosedDepositAllocations(1L, 2L)).thenReturn(new BigDecimal("60.0000"));
 
         DepositCloseResultDto result = depositAccountService.closeDepositAccountAndTransfer(1L, 2L);
 
@@ -151,6 +157,10 @@ class DepositAccountServiceCloseTest {
         assertThat(refCaptor.getAllValues()).hasSize(2);
         assertThat(refCaptor.getAllValues().get(0)).startsWith("TRF-");
         assertThat(refCaptor.getAllValues().get(1)).isEqualTo(refCaptor.getAllValues().get(0));
+
+        // Goal continuity: the closed deposit's goal shares are re-pointed onto
+        // the receiving cash account
+        verify(goalStore).migrateClosedDepositAllocations(1L, 2L);
     }
 
     @Test
@@ -162,6 +172,7 @@ class DepositAccountServiceCloseTest {
                 .thenReturn(settlement(BigDecimal.ZERO));
         when(depositAccountRepository.save(any(DepositAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(goalStore.migrateClosedDepositAllocations(1L, 2L)).thenReturn(BigDecimal.ZERO);
 
         DepositCloseResultDto result = depositAccountService.closeDepositAccountAndTransfer(1L, 2L);
 
@@ -234,6 +245,23 @@ class DepositAccountServiceCloseTest {
 
         verify(transactionService, never())
                 .recordTransaction(any(Account.class), any(TransactionType.class), any(BigDecimal.class), anyString());
+    }
+
+    @Test
+    void goalAllocationMigrationIsPartOfTheCloseTransaction() {
+        when(depositAccountRepository.findById(1L)).thenReturn(Optional.of(maturedDeposit));
+        when(accountRepository.findById(2L)).thenReturn(Optional.of(target));
+        when(depositInterestCalculatorService.calculateSettlement(1L))
+                .thenReturn(settlement(new BigDecimal("27.25")));
+        when(depositAccountRepository.save(any(DepositAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+        // A migration failure rolls back the whole close (atomic legs)
+        when(goalStore.migrateClosedDepositAllocations(1L, 2L))
+                .thenThrow(new IllegalStateException("allocation ledger broken"));
+
+        assertThatThrownBy(() -> depositAccountService.closeDepositAccountAndTransfer(1L, 2L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("allocation ledger broken");
     }
 
     @Test

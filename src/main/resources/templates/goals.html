@@ -1,0 +1,247 @@
+<!--/*@thymesVar id="successMessage" type="java.lang.String"*/-->
+<!--/*@thymesVar id="warningMessage" type="java.lang.String"*/-->
+<!--/*@thymesVar id="errorMessage" type="java.lang.String"*/-->
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
+
+<head th:replace="~{elements.html :: head('title.goals')}">
+    <title></title></head>
+
+<body>
+
+<div th:replace="~{elements.html :: navbar}"></div>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-11">
+
+            <!-- Flash messages set by the goal controller after create / update / delete -->
+            <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}">Success</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+            </div>
+            <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-circle-fill me-2"></i><span th:text="${warningMessage}">Warning</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+            </div>
+            <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}">Error</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" th:attr="aria-label=#{common.close}"></button>
+            </div>
+
+            <div class="card card-custom p-4 p-md-5">
+
+                <!-- Header with title, subtitle and the New Goal CTA -->
+                <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+                    <div class="d-flex align-items-center">
+                        <div class="bg-primary text-white rounded-3 p-3 me-3">
+                            <i class="bi bi-bullseye fs-3"></i>
+                        </div>
+                        <div>
+                            <h3 class="mb-1 fw-bold" th:text="#{goals.title}">Financial Goals</h3>
+                            <p class="text-muted mb-0" th:text="#{goals.subtitle}">
+                                Plan your goals in today's money and see what inflation does to them.
+                            </p>
+                        </div>
+                    </div>
+                    <a th:href="@{/goals/new}" class="btn btn-primary px-3">
+                        <i class="bi bi-plus-lg me-1"></i> <span th:text="#{goals.newGoal}">New Goal</span>
+                    </a>
+                </div>
+
+                <!-- Empty state (same style as the accounts page) -->
+                <div th:if="${#lists.isEmpty(goals)}" class="text-center py-5">
+                    <i class="bi bi-inbox fs-1 text-muted"></i>
+                    <h5 class="mt-3 text-muted" th:text="#{goals.empty.title}">No goals yet</h5>
+                    <p class="text-muted" th:text="#{goals.empty.text}">
+                        Create your first financial goal to start tracking your savings.
+                    </p>
+                    <a th:href="@{/goals/new}" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-lg me-1"></i> <span th:text="#{goals.empty.create}">Create a Goal</span>
+                    </a>
+                </div>
+
+                <!-- Goal summary cards grid -->
+                <div th:if="${!#lists.isEmpty(goals)}">
+                    <p class="text-muted small mb-3" th:text="#{goals.found(${#lists.size(goals)})}">0 goal(s) found</p>
+
+                    <div class="row g-4">
+                        <div class="col-md-6 col-xl-4" th:each="goal : ${goals}">
+                            <div class="card h-100 border-0 shadow-sm">
+
+                                <!-- Card header: name, currency badge, status badge, target date + horizon -->
+                                <div class="card-header bg-white border-bottom-0 pb-0">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <h5 class="card-title mb-1 fw-bold text-truncate" th:text="${goal.name}">Goal Name</h5>
+                                        <span class="badge text-bg-light text-dark border flex-shrink-0" th:text="${goal.currency}">UAH</span>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <th:block th:switch="${goal.status.name()}">
+                                            <span th:case="ACTIVE" class="badge text-bg-success" th:text="#{goal.status.ACTIVE}">Active</span>
+                                            <span th:case="ACHIEVED" class="badge text-bg-primary" th:text="#{goal.status.ACHIEVED}">Achieved</span>
+                                            <span th:case="PAUSED" class="badge text-bg-warning" th:text="#{goal.status.PAUSED}">Paused</span>
+                                            <span th:case="ARCHIVED" class="badge text-bg-secondary" th:text="#{goal.status.ARCHIVED}">Archived</span>
+                                        </th:block>
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar-event me-1"></i>
+                                            <span th:text="#{goals.card.targetDate}">Target date</span>
+                                            <span class="fw-semibold" th:text="${goal.targetDate}">2046-01-01</span>
+                                            <span th:if="${goal.remainingYears > 0}"
+                                                  th:text="#{goals.card.horizon(${#numbers.formatDecimal(goal.remainingYears, 1, 1)})}">&middot; 20.0 years left</span>
+                                            <span th:if="${goal.remainingYears <= 0}"
+                                                  th:text="#{goals.card.horizon.reached}">Target date reached</span>
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div class="card-body pt-2">
+                                    <!-- Real purchasing power progress: saved vs target, both in today's money -->
+                                    <th:block th:if="${goal.currentSavedToday != null}">
+                                        <div class="d-flex justify-content-between small mb-1">
+                                            <span th:text="#{goals.card.savedToday}">Saved in today's money</span>
+                                            <span class="fw-semibold font-monospace"
+                                                  th:text="|${goal.currentSavedToday} ${goal.currency}|">0.00 UAH</span>
+                                        </div>
+                                        <div class="progress" role="progressbar"
+                                             th:attr="aria-label=#{goals.card.funded(${goal.completionPercent != null ? goal.completionPercent : 0})},aria-valuenow=${goal.completionPercent != null ? goal.completionPercent : 0}"
+                                             aria-valuemin="0" aria-valuemax="100">
+                                            <div class="progress-bar"
+                                                 th:classappend="${goal.completionPercent != null and goal.completionPercent >= 100} ? 'bg-success' : 'bg-primary'"
+                                                 th:style="'width:' + ${goal.completionPercent != null
+                                                        ? (goal.completionPercent > 100 ? 100 : goal.completionPercent)
+                                                        : 0} + '%'">
+                                                <span class="small" th:if="${goal.completionPercent != null}"
+                                                      th:text="${#numbers.formatDecimal(goal.completionPercent, 1, 1)} + '%'"></span>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between small mt-1">
+                                            <span th:text="#{goals.card.targetToday}">Target in today's money</span>
+                                            <span class="font-monospace"
+                                                  th:text="|${goal.targetAmountToday} ${goal.currency}|">1,000,000.00 UAH</span>
+                                        </div>
+                                    </th:block>
+                                    <div th:if="${goal.currentSavedToday == null}"
+                                         class="alert alert-warning py-1 px-2 small mb-2">
+                                        <i class="bi bi-exclamation-circle me-1"></i>
+                                        <span th:text="#{goals.card.valuationUnavailable}">
+                                            Some linked accounts cannot be valued right now.
+                                        </span>
+                                    </div>
+
+                                    <!-- Key metrics row: gap, required monthly savings, projected nominal target -->
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.gap}">Remaining gap today</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.remainingGapToday != null ? goal.remainingGapToday + ' ' + goal.currency : '—'}">
+                                                —
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.monthly}">Required monthly savings today</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.requiredMonthlySavingsToday != null ? goal.requiredMonthlySavingsToday + ' ' + goal.currency : '—'}">
+                                                —
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="">
+                                        <div class="border rounded-2 p-2 h-100 text-center">
+                                            <div class="text-muted" style="font-size: 0.72rem;"
+                                                 th:text="#{goals.card.nominalTarget}">Nominal target at maturity</div>
+                                            <div class="fw-bold font-monospace small mt-1"
+                                                 th:text="${goal.expected != null and goal.expected.futureNominalTarget() != null
+                                                            ? goal.expected.futureNominalTarget() + ' ' + goal.currency : '—'}">
+                                                —
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.68rem;"
+                                                 th:text="#{goals.card.nominalTarget.scenario}">Expected scenario</div>
+                                        </div>
+                                    </div>
+
+
+                                    <!-- Graceful warning when the currency has no inflation estimate -->
+                                    <div th:unless="${goal.inflationAvailable}"
+                                         class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+                                        <i class="bi bi-exclamation-circle me-1"></i>
+                                        <span th:text="#{goals.card.noInflation(${goal.currency})}">
+                                            No inflation estimate - projections hidden.
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Action buttons -->
+                                <div class="card-footer bg-white border-top-0 d-flex align-items-center gap-1 pt-2">
+                                    <a th:href="@{/goals/{id}(id=${goal.id})}"
+                                       th:attr="title=#{goals.card.viewAria(${goal.name})},aria-label=#{goals.card.viewAria(${goal.name})}"
+                                       class="btn btn-sm btn-primary flex-grow-1">
+                                        <i class="bi bi-graph-up-arrow me-1"></i>
+                                        <span th:text="#{goals.card.view}">View Projection & Details</span>
+                                    </a>
+                                    <a th:href="@{/goals/{id}/edit(id=${goal.id})}"
+                                       th:attr="title=#{goals.card.editAria(${goal.name})},aria-label=#{goals.card.editAria(${goal.name})}"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+
+
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            data-bs-toggle="modal"
+                                            th:attr="data-bs-target='#deleteGoalModal' + ${goal.id}, title=#{goals.card.deleteAria(${goal.name})}, aria-label=#{goals.card.deleteAria(${goal.name})}">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Per-goal delete confirmation modal -->
+                            <div class="modal fade" th:id="|deleteGoalModal${goal.id}|" tabindex="-1"
+                                 th:attr="aria-labelledby=|deleteGoalModalLabel${goal.id}|">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" th:id="|deleteGoalModalLabel${goal.id}|"
+                                                th:text="#{goals.card.deleteTitle(${goal.name})}">Delete goal?</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                                    th:attr="aria-label=#{common.close}"></button>
+                                        </div>
+                                        <div class="modal-body" th:text="#{goals.card.deleteText}">
+                                            This permanently removes the goal.
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary"
+                                                    data-bs-dismiss="modal" th:text="#{common.cancel}">Cancel</button>
+                                            <form th:action="@{/goals/{id}/delete(id=${goal.id})}" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="bi bi-trash me-1"></i>
+                                                    <span th:text="#{goals.card.deleteConfirm}">Delete Goal</span>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <a th:href="@{/home}" class="text-decoration-none text-muted">
+                    <i class="bi bi-arrow-left"></i> <span th:text="#{common.backHome}">Back to Home</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{elements.html :: footer}"></footer>
+</body>
+</html>

@@ -1,8 +1,10 @@
+<!--/*@thymesVar id="errorMessage" type="java.lang.String"*/-->
+
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:attr="lang=${#locale.language}">
 
 <head th:replace="~{elements.html :: head('title.settings.exchangeRates')}">
-</head>
+  <title></title></head>
 
 <body>
 <div th:replace="~{elements.html :: navbar}"></div>
@@ -130,18 +132,19 @@
                     </div>
                   </div>
 
-                  <!-- Hint: what an empty field means + the currently saved rate -->
-                  <div class="col-md-2 d-flex align-items-center">
-                    <small class="text-muted">
-                      <span th:text="#{settings.exchangeRates.keepEmpty}">Leave empty to keep the saved rate.</span>
-                      <span th:if="${row.savedBuyPrice != null and row.savedSellPrice != null}"
-                            class="d-block"
-                            th:text="#{settings.exchangeRates.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedBuyPrice, 1, 'COMMA', 2, 'POINT')} + ' / ' + ${#numbers.formatDecimal(row.savedSellPrice, 1, 'COMMA', 2, 'POINT')}">
+
+                </div>
+            <!-- Hint: what an empty field means + the currently saved rate -->
+            <div class="d-flex align-items-center">
+              <small class="text-muted">
+                <span th:text="#{settings.exchangeRates.keepEmpty}">Leave empty to keep the saved rate.</span>
+                <span th:if="${row.savedBuyPrice != null and row.savedSellPrice != null}"
+                      class="d-block"
+                      th:text="#{settings.exchangeRates.currentlySaved} + ' ' + ${#numbers.formatDecimal(row.savedBuyPrice, 1, 'COMMA', 2, 'POINT')} + ' / ' + ${#numbers.formatDecimal(row.savedSellPrice, 1, 'COMMA', 2, 'POINT')}">
                         Currently saved: 41.50 / 42.10
                       </span>
-                    </small>
-                  </div>
-                </div>
+              </small>
+            </div>
           </div>
 
           <!-- Rate date (shared by all submitted rates) -->
@@ -158,12 +161,15 @@
                        class="form-control"
                        th:errorclass="is-invalid">
               </div>
-              <div class="form-text" th:text="#{settings.exchangeRates.rateDateHelp}">
-                The date the rates refer to (backdating allowed). Rates already stored for this date are updated.
-              </div>
-              <div class="invalid-feedback" th:if="${#fields.hasErrors('rateDate')}" th:errors="*{rateDate}">
-                Please specify the rate date.
-              </div>
+
+
+
+            </div>
+            <div class="form-text" th:text="#{settings.exchangeRates.rateDateHelp}">
+              The date the rates refer to (backdating allowed). Rates already stored for this date are updated.
+            </div>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('rateDate')}" th:errors="*{rateDate}">
+              Please specify the rate date.
             </div>
           </div>
 

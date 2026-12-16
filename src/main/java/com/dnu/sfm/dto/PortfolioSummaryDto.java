@@ -10,9 +10,13 @@ import java.util.Map;
  * View-layer snapshot of the total funds held across all accounts, valued in UAH.
  *
  * <p>Only the current principal is aggregated: for deposit accounts the
- * {@code balance} field never contains accrued interest (interest is tracked
- * separately in {@code DepositAccount.accruedInterest}), and precious metal
- * accounts are excluded from the money balances entirely (their recorded
+ * {@code balance} field never contains interest - interest is not guaranteed
+ * until the deposit is closed at maturity, when the settlement interest
+ * (computed dynamically by {@code DepositInterestCalculatorService}) is
+ * credited and paid out in one move. The {@code DepositAccount.accruedInterest}
+ * column is a lifecycle placeholder that stays at zero until the close zeroes
+ * it again, never an accumulating figure. Precious metal accounts are excluded
+ * from the money balances entirely (their recorded
  * {@code balance} reflects purchase-time prices; the metal weight is instead
  * valued at the current NBU accounting prices, see {@code metalValueInUah}),
  * so the totals below represent the current amount without interest.</p>

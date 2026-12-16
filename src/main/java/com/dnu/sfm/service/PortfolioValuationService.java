@@ -1,5 +1,6 @@
 package com.dnu.sfm.service;
 
+import com.dnu.sfm.dto.MarketPortfolioSummaryDto;
 import com.dnu.sfm.dto.MetalHoldingsDto;
 import com.dnu.sfm.dto.MetalPerformanceDto;
 import com.dnu.sfm.dto.MetalPerformanceUserDto;
@@ -23,9 +24,12 @@ public interface PortfolioValuationService {
      * accounts at the current NBU accounting prices per gram.
      *
      * <p>Only the principal is counted: deposit account balances never include
-     * accrued interest (interest is held separately in
-     * {@code DepositAccount.accruedInterest}), so the money totals represent
-     * the current amount without interest. Precious metal accounts are excluded
+     * interest - interest is not guaranteed until the deposit is closed at
+     * maturity, when the settlement interest (computed dynamically by
+     * {@code DepositInterestCalculatorService}) is credited and paid out in one
+     * move ({@code DepositAccount.accruedInterest} stays zero and is a lifecycle
+     * placeholder only) - so the money totals represent the current amount
+     * without interest. Precious metal accounts are excluded
      * from the per-currency money balances - their holdings are valued at the
      * current metal prices instead of the recorded purchase-time balances.</p>
      *
@@ -117,4 +121,47 @@ public interface PortfolioValuationService {
      * @return one row per held metal (gold first), empty when no metal is held
      */
     List<MetalPerformanceUserDto> getMetalPerformanceWithUserPrices();
+
+    /**
+     * Market-price counterpart of {@link #getPortfolioSummary()} for the
+     * "Total Balance Market price" block of the home screen: sums the current
+     * balances of all money accounts (cash + deposits) grouped by currency
+     * and expresses the whole portfolio in every {@link Currency} at the
+     * market exchange rates the user entered in "Settings &rarr; Exchange
+     * Rates" ({@code MarketCurrencyExchange}); the metal weight of all
+     * precious metal accounts is valued at the prices the user entered in
+     * "Settings &rarr; Set Metal Prices" ({@code UserMetalPrice}) and is part
+     * of every total as well.
+     *
+     * <p>The same principal-only rules as {@link #getPortfolioSummary()} apply:
+     * deposit account balances never include interest (it is not guaranteed
+     * until the maturity close settles the payout into cash;
+     * {@code DepositAccount.accruedInterest} stays zero as a lifecycle
+     * placeholder), and precious metal
+     * accounts are excluded from the per-currency money balances - their
+     * holdings are valued at the current user prices instead of the recorded
+     * purchase-time balances.</p>
+     *
+     * <p>Each total answers "what is the whole portfolio worth in this
+     * currency": the target balance stays as-is, while every other holding is
+     * sold for UAH at the buy price of its currency and the target currency
+     * is bought at its sell price - the cross rate {@code buy(held) /
+     * sell(target)} of the user's latest saved quotes (UAH per 1 unit). With
+     * USD quoted 45/47 and EUR quoted 50/55, 100 USD + 150 EUR are worth
+     * 259.57 USD, 231.82 EUR and 12,000.00 UAH. When the user entered only
+     * one side of a quote, that side is used for both directions; a metal
+     * price denominated in a foreign currency follows the same rule with its
+     * price currency.</p>
+     *
+     * @return the market-price portfolio summary; {@code totalByCurrency}
+     *         contains an entry only for the currencies the total could be
+     *         computed for (a held currency without a usable quote, a target
+     *         currency without any quote, or a held metal without a user
+     *         price / quoted price currency leaves that currency out);
+     *         {@code totalInUah} mirrors {@code totalByCurrency} for UAH and
+     *         {@code metalValueInUah} is {@code null} in the same metal
+     *         cases; {@code marketRatesConfigured} reports whether the user
+     *         has entered any market rate at all
+     */
+    MarketPortfolioSummaryDto getMarketPricePortfolioSummary();
 }

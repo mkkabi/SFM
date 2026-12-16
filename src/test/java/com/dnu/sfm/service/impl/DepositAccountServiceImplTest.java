@@ -8,6 +8,7 @@ import com.dnu.sfm.model.DepositAccount;
 import com.dnu.sfm.repository.AccountRepository;
 import com.dnu.sfm.repository.DepositAccountRepository;
 import com.dnu.sfm.service.TransactionService;
+import com.dnu.sfm.service.impl.FinancialGoalStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class DepositAccountServiceImplTest {
 
     @Mock
     private DepositInterestCalculatorService depositInterestCalculatorService;
+
+    @Mock
+    private FinancialGoalStore goalStore;
 
     @InjectMocks
     private DepositAccountServiceImpl service;

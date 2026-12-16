@@ -43,6 +43,7 @@ public class HomeController {
     private final InflationEstimateService inflationEstimateService;
     private final BalanceHistoryService balanceHistoryService;
     private final UserMetalPriceService userMetalPriceService;
+    private final MarketCurrencyExchangeService marketCurrencyExchangeService;
     private final ObjectMapper objectMapper;
 
     private final AccountRepository accountRepository;
@@ -159,6 +160,28 @@ public class HomeController {
             }
         } catch (Exception ex) {
             log.warn("Failed to compute portfolio summary: {}", ex.getMessage());
+        }
+
+        // "Total Balance Market price": the same account balances with the
+        // whole portfolio expressed in every currency at the market exchange
+        // rates the user entered in "Settings -> Exchange Rates" (each other
+        // holding converted at buy(held) / sell(target) of the user quotes),
+        // with the precious metals valued at the prices the user entered in
+        // "Settings -> Set Metal Prices". "marketRatesSavedAt" is the date
+        // the market rates were last saved.
+        try {
+            model.addAttribute("marketSummary",
+                    portfolioValuationService.getMarketPricePortfolioSummary());
+        } catch (Exception ex) {
+            log.warn("Failed to compute the market-price portfolio summary: {}", ex.getMessage());
+            model.addAttribute("marketSummary", null);
+        }
+        try {
+            model.addAttribute("marketRatesSavedAt",
+                    marketCurrencyExchangeService.findLastSavedAt().orElse(null));
+        } catch (Exception ex) {
+            log.warn("Failed to load the market rates save date: {}", ex.getMessage());
+            model.addAttribute("marketRatesSavedAt", null);
         }
 
         try {

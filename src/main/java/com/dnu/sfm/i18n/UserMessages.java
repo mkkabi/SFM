@@ -115,6 +115,22 @@ public class UserMessages {
         add("^Unable to retrieve valid exchange rates from NBU for date: (.+)$",
                 "err.rates.unavailable");
 
+        // --- financial goals ---------------------------------------------------
+        add("^Financial goal not found: (\\d+)$", "err.goal.notFound");
+        add("^Target date must be strictly after today - a new goal needs a future deadline\\.$",
+                "err.goal.dateFuture");
+        add("^Target date must be strictly after the goal's creation date \\((\\d{4}-\\d{2}-\\d{2})\\)\\.$",
+                "err.goal.dateAfterCreation");
+        add("^Each allocation needs an account id\\.$", "err.goal.accountRequired");
+        add("^Account #(\\d+) is listed more than once - merge its shares into a single allocation\\.$",
+                "err.goal.duplicateRow");
+        add("^Allocation percentage for account '(.+)' must be strictly positive\\.$",
+                "err.goal.percentPositive");
+        add("^Allocation percentage for account '(.+)' cannot exceed 100\\.$",
+                "err.goal.percentMax");
+        add("^Account '(.+)' cannot be allocated ([\\d.,]+)%: ([\\d.,]+)% are already assigned to other goals, which would overbook the account to ([\\d.,]+)% \\(100% max\\)\\.$",
+                "err.goal.overbooked");
+
         // --- currency comparison verdicts --------------------------------------
         add("^Holding (\\w+) was the optimal strategy over this timeframe\\.$",
                 "verdict.optimal");
