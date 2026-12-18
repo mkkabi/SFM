@@ -7,15 +7,7 @@ import com.dnu.sfm.dto.GoalTrajectoryPointDto;
 import com.dnu.sfm.dto.InflationEstimateDto;
 import com.dnu.sfm.dto.ScenarioProjectionDto;
 import com.dnu.sfm.exception.GoalNotFoundException;
-import com.dnu.sfm.model.Account;
-import com.dnu.sfm.model.CashAccount;
-import com.dnu.sfm.model.Currency;
-import com.dnu.sfm.model.DepositAccount;
-import com.dnu.sfm.model.FinancialGoal;
-import com.dnu.sfm.model.GoalAccountAllocation;
-import com.dnu.sfm.model.MetalType;
-import com.dnu.sfm.model.NbuMetalPrice;
-import com.dnu.sfm.model.PreciousMetalAccount;
+import com.dnu.sfm.model.*;
 import com.dnu.sfm.repository.FinancialGoalRepository;
 import com.dnu.sfm.repository.GoalAccountAllocationRepository;
 import com.dnu.sfm.service.AccountService;
@@ -240,16 +232,51 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
         boolean valuationComplete = true;
         BigDecimal savedRaw = BigDecimal.ZERO;
         List<GoalAllocationDetailDto> allocationRows = new ArrayList<>();
+//        for (GoalAccountAllocation allocation : goal.getAllocations()) {
+//            Account account = allocation.getAccount();
+//            BigDecimal valueInUah = accountValueInUah(account, context);
+//            BigDecimal goalRate = goalCurrencyRate(goal.getCurrency(), context);
+//            BigDecimal rawInGoalCcy = null;
+//            BigDecimal allocatedInGoalCcy = null;
+//            if (valueInUah == null || goalRate == null) {
+//                // All-or-nothing: one invaluable account hides every total
+//                // instead of producing a misleading partial sum.
+//                valuationComplete = false;
+//            } else {
+//                rawInGoalCcy = valueInUah.divide(goalRate, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+//                allocatedInGoalCcy = rawInGoalCcy
+//                        .multiply(allocation.getAllocationPercent())
+//                        .divide(HUNDRED, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
+//                savedRaw = savedRaw.add(allocatedInGoalCcy);
+//            }
+//            allocationRows.add(new GoalAllocationDetailDto(
+//                    account.getId(),
+//                    account.getName(),
+//                    accountTypeLabel(account),
+//                    account.getCurrency(),
+//                    account.getStatus(),
+//                    allocation.getAllocationPercent(),
+//                    display(rawInGoalCcy),
+//                    display(allocatedInGoalCcy)));
+//        }
         for (GoalAccountAllocation allocation : goal.getAllocations()) {
             Account account = allocation.getAccount();
-            BigDecimal valueInUah = accountValueInUah(account, context);
+            boolean isActive = account.getStatus() == AccountStatus.ACTIVE;
+
+            BigDecimal valueInUah = isActive ? accountValueInUah(account, context) : BigDecimal.ZERO;
             BigDecimal goalRate = goalCurrencyRate(goal.getCurrency(), context);
             BigDecimal rawInGoalCcy = null;
             BigDecimal allocatedInGoalCcy = null;
+
             if (valueInUah == null || goalRate == null) {
-                // All-or-nothing: one invaluable account hides every total
+                // All-or-nothing: one unvaluable ACTIVE account hides every total
                 // instead of producing a misleading partial sum.
                 valuationComplete = false;
+            } else if (!isActive) {
+                // Keep allocation row visible for the inactive account warning,
+                // without counting inaccessible funds toward goal progress.
+                rawInGoalCcy = BigDecimal.ZERO;
+                allocatedInGoalCcy = BigDecimal.ZERO;
             } else {
                 rawInGoalCcy = valueInUah.divide(goalRate, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
                 allocatedInGoalCcy = rawInGoalCcy
@@ -257,6 +284,7 @@ public class FinancialGoalServiceImpl implements FinancialGoalService {
                         .divide(HUNDRED, CONVERSION_SCALE, RoundingMode.HALF_EVEN);
                 savedRaw = savedRaw.add(allocatedInGoalCcy);
             }
+
             allocationRows.add(new GoalAllocationDetailDto(
                     account.getId(),
                     account.getName(),
