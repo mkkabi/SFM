@@ -130,6 +130,8 @@ public class UserMessages {
                 "err.goal.percentMax");
         add("^Account '(.+)' cannot be allocated ([\\d.,]+)%: ([\\d.,]+)% are already assigned to other goals, which would overbook the account to ([\\d.,]+)% \\(100% max\\)\\.$",
                 "err.goal.overbooked");
+        add("^Allocation percentage for account '(.+)' must be a whole number\\.$",
+                "err.goal.percentWholeNumber");
 
         // --- currency comparison verdicts --------------------------------------
         add("^Holding (\\w+) was the optimal strategy over this timeframe\\.$",

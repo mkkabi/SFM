@@ -368,9 +368,13 @@ public class FinancialGoalStore {
             throw new IllegalArgumentException(
                     "Allocation percentage for account '" + account.getName() + "' must be strictly positive.");
         }
-        if (percent.compareTo(HUNDRED) > 0) {
+//        if (percent.compareTo(HUNDRED) > 0) {
+//            throw new IllegalArgumentException(
+//                    "Allocation percentage for account '" + account.getName() + "' cannot exceed 100.");
+//        }
+        if (percent.stripTrailingZeros().scale() > 0) {
             throw new IllegalArgumentException(
-                    "Allocation percentage for account '" + account.getName() + "' cannot exceed 100.");
+                    "Allocation percentage for account '" + account.getName() + "' must be a whole number.");
         }
         return percent.setScale(PERCENT_SCALE, RoundingMode.HALF_UP);
     }

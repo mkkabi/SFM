@@ -236,10 +236,11 @@
                 <td class="text-center">
                   <div class="input-group input-group-sm justify-content-center" style="max-width: 9.5rem; margin-left: auto;">
                     <input type="number"
-                           min="0"
-                           step="0.01"
+                           min="1"
+                           step="1"
                            th:field="*{allocations[__${stat.index}__].allocationPercent}"
                            th:max="${row.maxAvailablePercent > 0 ? row.maxAvailablePercent : 0}"
+                           inputmode="numeric"
                            class="form-control text-end"
                            th:errorclass="is-invalid"
                            aria-label="Allocation share"
@@ -279,6 +280,7 @@
   </div>
 </div>
 
+<br><br><br><br><br>
 <footer th:replace="~{elements.html :: footer}"></footer>
 
 <!-- Quick-select buttons: set the target date to +N years from today (vanilla JS) -->

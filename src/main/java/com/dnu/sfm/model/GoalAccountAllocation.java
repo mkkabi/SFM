@@ -11,6 +11,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -97,6 +100,9 @@ public class GoalAccountAllocation {
      * percentage (100.0000 = the whole account, 60.0000 = 60%). Strictly
      * positive and never above 100; defaults to the full account.
      */
+    @Min(value = 1, message = "{v.goal.alloc.min}")
+    @Max(value = 100, message = "{v.goal.alloc.max}")
+    @Digits(integer = 3, fraction = 0, message = "{v.goal.alloc.integer}")
     @Column(name = "allocation_percent", nullable = false, precision = 7, scale = 4)
     private BigDecimal allocationPercent = new BigDecimal("100.0000");
 
