@@ -103,8 +103,9 @@ public class GoalAccountAllocation {
     @Min(value = 1, message = "{v.goal.alloc.min}")
     @Max(value = 100, message = "{v.goal.alloc.max}")
     @Digits(integer = 3, fraction = 0, message = "{v.goal.alloc.integer}")
-    @Column(name = "allocation_percent", nullable = false, precision = 7, scale = 4)
-    private BigDecimal allocationPercent = new BigDecimal("100.0000");
+    @Column(name = "allocation_percent", nullable = false, precision = 3, scale = 0)
+    private BigDecimal allocationPercent = new BigDecimal("100");
+//    private BigDecimal allocationPercent = new BigDecimal("100.0000");
 
     /**
      * Date the account was assigned to the goal (backdated entries are
@@ -149,7 +150,8 @@ public class GoalAccountAllocation {
 
         this.goal = goal;
         this.account = account;
-        this.allocationPercent = allocationPercent.setScale(4, RoundingMode.HALF_UP);
+//        this.allocationPercent = allocationPercent.setScale(4, RoundingMode.HALF_UP);
+        this.allocationPercent = allocationPercent.setScale(0, RoundingMode.HALF_UP);
         this.assignedAt = assignedAt;
     }
 
