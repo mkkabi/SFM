@@ -47,6 +47,9 @@
               <a href="#sec-transfers" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-arrow-left-right me-1"></i> Transfers
               </a>
+              <a href="#sec-goals" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-bullseye me-1"></i> Financial Goals
+              </a>
               <a href="#sec-inflation" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-graph-up-arrow me-1"></i> Inflation Charts
               </a>
@@ -664,6 +667,161 @@
           </div>
         </section>
 
+
+
+        <!-- ================================================================ -->
+        <!-- Financial Goals                                                  -->
+        <!-- ================================================================ -->
+        <section id="sec-goals" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-bullseye fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Financial Goals Section</h5>
+            </div>
+
+            <p>
+              The Financial Goals feature lets you define long-term financial targets in
+              <strong>today's purchasing power</strong> (real terms), link existing accounts to fund them,
+              and track how inflation affects both your target cost and the purchasing power of your savings over time.
+            </p>
+
+            <!-- 1. Core Concepts -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Core Concepts</h6>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Today's Money (Real Purchasing Power):</strong> You enter what a goal costs <em>today</em>
+                (for example, an apartment down payment or a car at current prices). The application anchors
+                that amount to the date you set it and automatically projects what it will cost on your target
+                date using historical inflation estimates for your chosen currency.
+              </li>
+              <li class="mb-1">
+                <strong>Account Allocations:</strong> Goals do not hold separate balances. Instead, you assign
+                a percentage share (from <strong>1% to 100%</strong>) of your existing Cash, Deposit, or Precious
+                Metal accounts toward a goal. A single account can back multiple goals as long as its combined
+                shares across all goals do not exceed <strong>100%</strong>.
+              </li>
+              <li class="mb-0">
+                <strong>Goal Statuses:</strong>
+                <ul class="mb-0 mt-1">
+                  <li><span class="badge text-bg-success">Active</span> &mdash; Default status; the goal is actively tracked and funded.</li>
+                  <li><span class="badge text-bg-primary">Achieved</span> &mdash; The target has been reached; kept for historical tracking and reporting.</li>
+                  <li><span class="badge text-bg-warning">Paused</span> &mdash; Contributions are temporarily on hold; allocations remain attached.</li>
+                  <li><span class="badge text-bg-secondary">Archived</span> &mdash; The goal is cancelled or superseded; preserved for audit history.</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 2. Navigating the Goals Dashboard -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Navigating the Goals Dashboard <code class="fs-6 fw-normal">/goals</code></h6>
+            <p>Select <a th:href="@{/goals}" class="fw-semibold text-decoration-none">Financial Goals</a> from the main navigation bar to open the dashboard.</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Empty State:</strong> If you have not created any goals yet, click <strong>Create a Goal</strong> to set up your first one.
+              </li>
+              <li class="mb-1">
+                <strong>Goal Cards:</strong> Each goal displays a summary card showing:
+                <ul class="mb-1">
+                  <li>Target date and remaining horizon (e.g., <em>20 years left</em> or <em>Target date reached</em>).</li>
+                  <li><strong>Saved in today's money</strong> and <strong>Target in today's money</strong>.</li>
+                  <li>Completion percentage (<em>X% funded</em>).</li>
+                  <li><strong>Remaining gap today</strong> and <strong>Required monthly savings today</strong>.</li>
+                  <li><strong>Nominal target at maturity</strong> under the Expected inflation scenario.</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Card Actions:</strong>
+                <ul class="mb-0">
+                  <li><strong>View Projection &amp; Details</strong> (<code>/goals/{id}</code>): Opens the full multi-scenario breakdown, trajectory chart, and linked account details.</li>
+                  <li><strong>Edit</strong> (<code>/goals/{id}/edit</code>): Opens the goal form to modify details or adjust account allocations.</li>
+                  <li><strong>Delete:</strong> Permanently deletes the goal and removes its allocation links. Your underlying bank, deposit, and metal accounts remain untouched.</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 3. Creating a Financial Goal -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Creating a Financial Goal <code class="fs-6 fw-normal">/goals/new</code></h6>
+            <p>Click <strong>New Goal</strong> on the Financial Goals dashboard to open the creation form.</p>
+            <ol class="mb-3">
+              <li class="mb-1"><strong>Goal Name</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Enter a descriptive name up to 100 characters (e.g., <em>Apartment Down Payment</em>).</li>
+              <li class="mb-1"><strong>Goal Currency</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Select the currency (<strong>UAH</strong>, <strong>USD</strong>, or <strong>EUR</strong>) in which all progress metrics and projections will be calculated.</li>
+              <li class="mb-1"><strong>Target Amount in Today's Money</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Enter the current cost of the goal (minimum 0.01).</li>
+              <li class="mb-1"><strong>Target Date</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Choose a future deadline. You can type a date directly or use the quick-select buttons (<strong>+5 y</strong>, <strong>+10 y</strong>, <strong>+20 y</strong>, <strong>+30 y</strong>) to set a date relative to today.</li>
+              <li class="mb-1"><strong>Status</strong> <span class="badge text-bg-secondary">Required</span> &mdash; Defaults to <strong>Active</strong>.</li>
+              <li class="mb-1"><strong>Description</strong> <span class="badge text-bg-light text-dark border">Optional</span> &mdash; Add notes or details up to 500 characters.</li>
+              <li class="mb-1">
+                <strong>Linked Accounts &amp; Allocations</strong> <span class="badge text-bg-light text-dark border">Optional</span> &mdash;
+                <ul class="mb-1">
+                  <li>The table lists all existing accounts alongside their type, currency, current balance/weight, and <strong>Available (unallocated)</strong> percentage.</li>
+                  <li>Enter a share from <strong>1 to 100</strong> in the <em>Share toward goal (%)</em> column for each account you want to link, without exceeding that account's available unallocated percentage.</li>
+                  <li>Leave all share fields blank if you have not started saving toward the goal yet.</li>
+                </ul>
+              </li>
+              <li class="mb-0">Click <strong>Save Goal</strong> to create the goal and return to the dashboard.</li>
+            </ol>
+
+            <!-- 4. Editing & Re-anchoring -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Editing a Goal &amp; Baseline Re-Anchoring <code class="fs-6 fw-normal">/goals/{id}/edit</code></h6>
+            <p>Click <strong>Edit</strong> on any goal card to update its name, description, target amount, currency, target date, status, or account shares.</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Changing the Target Amount:</strong> Because the form always defines the target in <em>today's</em> money, changing the target amount resets the goal's baseline anchor date to the edit date. Future inflation projections will compound forward from the new edit date.
+              </li>
+              <li class="mb-1">
+                <strong>Keeping the Target Amount Unchanged:</strong> Updating the name, status, target date, or account shares preserves the original baseline anchor date.
+              </li>
+              <li class="mb-0">
+                <strong>Adjusting Allocations:</strong> Entering a new percentage updates that account's share; clearing the percentage field detaches the account from the goal.
+              </li>
+            </ul>
+
+            <!-- 5. Projection & Purchasing-Power Details -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Projection &amp; Purchasing-Power Details <code class="fs-6 fw-normal">/goals/{id}</code></h6>
+            <p>Selecting <strong>View Projection &amp; Details</strong> opens a dedicated analysis view for the goal:</p>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-calculator me-1 text-primary"></i> Key Metrics &amp; Required Savings</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Remaining Gap Today:</strong> The difference between your inflation-adjusted target in today's purchasing power and your currently saved amount.
+                </li>
+                <li class="mb-1">
+                  <strong>Required Monthly &amp; Annual Savings Today:</strong> The amount you need to save per month or per year over the remaining horizon to close the gap, assuming contributions increase each year to match inflation. If less than one period remains, the full remaining gap is shown.
+                </li>
+                <li class="mb-0">
+                  <strong>Final-Year Nominal Monthly Payment:</strong> Shows what your monthly contribution will be in nominal currency during the final year of the goal once indexed for inflation.
+                </li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-graph-up-arrow me-1 text-primary"></i> Three Inflation Scenarios &amp; Trajectory Chart</p>
+              <p class="mb-2">
+                Using bootstrap statistical estimates derived from historical inflation data (NBU, World Bank, or StatBureau depending on the currency), the app projects three scenarios:
+              </p>
+              <ul class="mb-2">
+                <li class="mb-1"><strong>Optimistic (Lower Bound):</strong> Low-inflation trajectory <span class="badge text-bg-success">green</span>.</li>
+                <li class="mb-1"><strong>Expected (Bootstrap Mean):</strong> Baseline average-inflation trajectory <span class="badge text-bg-primary">blue</span>.</li>
+                <li class="mb-0"><strong>Pessimistic (Upper Bound):</strong> High-inflation trajectory <span class="badge text-bg-danger">red</span>.</li>
+              </ul>
+              <p class="mb-0">
+                The interactive chart plots both the <strong>growing nominal target cost</strong> across the three scenarios and the <strong>eroding real purchasing power</strong> of your current savings if no further contributions or returns are added.
+              </p>
+            </div>
+
+            <!-- 6. How Linked Accounts Are Valued -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">6. How Linked Accounts Are Valued</h6>
+            <ul class="mb-0">
+              <li class="mb-1"><strong>Cash &amp; Deposit Accounts:</strong> Valued strictly by their current principal balance; deposit interest is excluded until paid out.</li>
+              <li class="mb-1"><strong>Precious Metal Accounts (Gold / Silver):</strong> Valued by physical weight in grams multiplied by the latest stored NBU accounting price per gram.</li>
+              <li class="mb-1"><strong>Currency Conversion:</strong> Accounts held in a currency different from the goal's currency are converted automatically using official NBU exchange rates via UAH cross-rates.</li>
+              <li class="mb-1"><strong>Inactive Accounts:</strong> Frozen or closed accounts remain visible in the goal's allocation list for reference, but contribute <code>0.00</code> toward active savings progress.</li>
+              <li class="mb-0"><strong>Deposit Maturity Migration:</strong> When a term deposit is closed upon maturity, its goal allocation share is automatically transferred to the receiving cash account.</li>
+            </ul>
+          </div>
+        </section>
+
         <!-- ================================================================ -->
         <!-- Inflation charts                                                 -->
         <!-- ================================================================ -->
@@ -848,6 +1006,9 @@
               </a>
               <a href="#sec-transfers-uk" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-arrow-left-right me-1"></i> Перекази
+              </a>
+              <a href="#sec-goals-uk" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-bullseye me-1"></i> Фінансові цілі
               </a>
               <a href="#sec-inflation-uk" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-graph-up-arrow me-1"></i> Графіки інфляції
@@ -1463,6 +1624,161 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+
+        <!-- ================================================================ -->
+        <!-- Фінансові цілі                                                   -->
+        <!-- ================================================================ -->
+        <section id="sec-goals-uk" class="card card-custom mb-4">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-center mb-3">
+              <div class="bg-primary text-white rounded-3 p-2 me-3">
+                <i class="bi bi-bullseye fs-5"></i>
+              </div>
+              <h5 class="mb-0 fw-bold">Розділ «Фінансові цілі»</h5>
+            </div>
+
+            <p>
+              Функція «Фінансові цілі» дозволяє визначати довгострокові фінансові цілі у
+              <strong>сьогоднішній купівельній спроможності</strong> (реальному вираженні), прив'язувати наявні рахунки
+              для їх фінансування та відстежувати, як інфляція впливає на вартість цілі й купівельну спроможність
+              ваших заощаджень у часі.
+            </p>
+
+            <!-- 1. Основні поняття -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">1. Основні поняття</h6>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Сьогоднішні гроші (реальна купівельна спроможність):</strong> ви вказуєте, скільки ціль коштує
+                <em>сьогодні</em> (наприклад, перший внесок за квартиру або автомобіль за поточними цінами). Застосунок
+                фіксує цю суму на дату створення та автоматично прогнозує її вартість на цільову дату за допомогою
+                оцінок історичної інфляції для обраної валюти.
+              </li>
+              <li class="mb-1">
+                <strong>Розподіл рахунків (алокації):</strong> цілі не мають окремих балансів. Натомість ви призначаєте
+                відсоткову частку (від <strong>1% до 100%</strong>) ваших наявних готівкових, депозитних або металевих
+                рахунків на користь цілі. Один рахунок може забезпечувати кілька цілей, якщо сума його часток
+                не перевищує <strong>100%</strong>.
+              </li>
+              <li class="mb-0">
+                <strong>Статуси цілей:</strong>
+                <ul class="mb-0 mt-1">
+                  <li><span class="badge text-bg-success">Активна</span> &mdash; статус за замовчуванням; ціль активно відстежується та фінансується.</li>
+                  <li><span class="badge text-bg-primary">Досягнута</span> &mdash; ціль досягнуто; зберігається для історії та звітності.</li>
+                  <li><span class="badge text-bg-warning">Призупинена</span> &mdash; накопичення тимчасово призупинено; прив'язані частки рахунків залишаються.</li>
+                  <li><span class="badge text-bg-secondary">Архівована</span> &mdash; ціль скасовано або замінено; збережено для історії аудиту.</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 2. Навігація панеллю цілей -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">2. Навігація панеллю цілей <code class="fs-6 fw-normal">/goals</code></h6>
+            <p>Оберіть <a th:href="@{/goals}" class="fw-semibold text-decoration-none">Фінансові цілі</a> у головній панелі навігації, щоб відкрити панель керування.</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Порожній стан:</strong> якщо ви ще не створили жодної цілі, натисніть <strong>Створити ціль</strong>, щоб додати першу.
+              </li>
+              <li class="mb-1">
+                <strong>Картки цілей:</strong> кожна ціль відображається у вигляді картки зі зведенням:
+                <ul class="mb-1">
+                  <li>Цільова дата та залишок часу (наприклад, <em>залишилось 20 років</em> або <em>Цільову дату досягнуто</em>).</li>
+                  <li><strong>Накопичено у сьогоднішніх грошах</strong> та <strong>Ціль у сьогоднішніх грошах</strong>.</li>
+                  <li>Відсоток виконання (<em>профінансовано на X%</em>).</li>
+                  <li><strong>Поточний розрив сьогодні</strong> та <strong>Необхідні щомісячні заощадження сьогодні</strong>.</li>
+                  <li><strong>Номінальна сума на дату досягнення</strong> за очікуваним сценарієм інфляції.</li>
+                </ul>
+              </li>
+              <li class="mb-0">
+                <strong>Дії з карткою:</strong>
+                <ul class="mb-0">
+                  <li><strong>Проєкція та деталі</strong> (<code>/goals/{id}</code>): відкриває повний розрахунок за сценаріями, графік траєкторії та деталі прив'язаних рахунків.</li>
+                  <li><strong>Редагувати</strong> (<code>/goals/{id}/edit</code>): відкриває форму для зміни параметрів цілі або часток рахунків.</li>
+                  <li><strong>Видалити:</strong> остаточно видаляє ціль і прибирає її прив'язки до рахунків. Ваші банківські, депозитні та металеві рахунки залишаються без змін.</li>
+                </ul>
+              </li>
+            </ul>
+
+            <!-- 3. Створення фінансової цілі -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">3. Створення фінансової цілі <code class="fs-6 fw-normal">/goals/new</code></h6>
+            <p>Натисніть <strong>Нова ціль</strong> на панелі фінансових цілей, щоб відкрити форму створення.</p>
+            <ol class="mb-3">
+              <li class="mb-1"><strong>Назва цілі</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; введіть описову назву до 100 символів (наприклад, <em>Перший внесок за квартиру</em>).</li>
+              <li class="mb-1"><strong>Валюта цілі</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; оберіть валюту (<strong>UAH</strong>, <strong>USD</strong> або <strong>EUR</strong>), у якій розраховуватимуться всі показники прогресу та прогнози.</li>
+              <li class="mb-1"><strong>Цільова сума у сьогоднішніх грошах</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; введіть поточну вартість цілі (мінімум 0.01).</li>
+              <li class="mb-1"><strong>Цільова дата</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; оберіть дату в майбутньому. Можна ввести дату вручну або скористатися кнопками швидкого вибору (<strong>+5 р.</strong>, <strong>+10 р.</strong>, <strong>+20 р.</strong>, <strong>+30 р.</strong>).</li>
+              <li class="mb-1"><strong>Статус</strong> <span class="badge text-bg-secondary">Обов'язково</span> &mdash; за замовчуванням <strong>Активна</strong>.</li>
+              <li class="mb-1"><strong>Опис</strong> <span class="badge text-bg-light text-dark border">Необов'язково</span> &mdash; додайте примітки або деталі до 500 символів.</li>
+              <li class="mb-1">
+                <strong>Прив'язані рахунки та розподіл</strong> <span class="badge text-bg-light text-dark border">Необов'язково</span> &mdash;
+                <ul class="mb-1">
+                  <li>У таблиці наведено всі наявні рахунки із зазначенням їх типу, валюти, поточного балансу/ваги та <strong>Доступного (нерозподіленого)</strong> відсотка.</li>
+                  <li>Введіть частку від <strong>1 до 100</strong> у колонці <em>Частка на ціль (%)</em> для кожного рахунку, який хочете прив'язати, не перевищуючи його доступний нерозподілений відсоток.</li>
+                  <li>Залиште всі поля часток порожніми, якщо ви ще не почали відкладати кошти на цю ціль.</li>
+                </ul>
+              </li>
+              <li class="mb-0">Натисніть <strong>Зберегти ціль</strong>, щоб створити ціль і повернутися до панелі.</li>
+            </ol>
+
+            <!-- 4. Редагування та переприв'язка базової дати -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">4. Редагування цілі та переприв'язка базової дати <code class="fs-6 fw-normal">/goals/{id}/edit</code></h6>
+            <p>Натисніть <strong>Редагувати</strong> на будь-якій картці цілі, щоб оновити її назву, опис, цільову суму, валюту, цільову дату, статус або частки рахунків.</p>
+            <ul class="mb-3">
+              <li class="mb-1">
+                <strong>Зміна цільової суми:</strong> оскільки форма завжди визначає ціль у <em>сьогоднішніх</em> грошах, зміна цільової суми скидає базову дату фіксації цілі на дату редагування. Подальші прогнози інфляції нараховуватимуться від нової дати редагування.
+              </li>
+              <li class="mb-1">
+                <strong>Збереження цільової суми без змін:</strong> оновлення назви, статусу, цільової дати або часток рахунків зберігає початкову базову дату фіксації.
+              </li>
+              <li class="mb-0">
+                <strong>Коригування розподілу:</strong> введення нового відсотка оновлює частку рахунку; очищення поля відсотка відв'язує рахунок від цілі.
+              </li>
+            </ul>
+
+            <!-- 5. Проєкція та деталі купівельної спроможності -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">5. Проєкція та деталі купівельної спроможності <code class="fs-6 fw-normal">/goals/{id}</code></h6>
+            <p>Вибір пункту <strong>Проєкція та деталі</strong> відкриває окрему сторінку аналізу цілі:</p>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-calculator me-1 text-primary"></i> Ключові показники та необхідні заощадження</p>
+              <ul class="mb-0">
+                <li class="mb-1">
+                  <strong>Поточний розрив сьогодні:</strong> різниця між скоригованою на інфляцію ціллю в сьогоднішній купівельній спроможності та вже накопиченою сумою.
+                </li>
+                <li class="mb-1">
+                  <strong>Необхідні щомісячні та щорічні заощадження сьогодні:</strong> сума, яку потрібно відкладати щомісяця або щороку протягом решти строку, щоб закрити розрив, за умови, що внески щороку зростатимуть відповідно до інфляції. Якщо залишилося менше одного періоду, показується повний залишковий розрив.
+                </li>
+                <li class="mb-0">
+                  <strong>Номінальний щомісячний платіж останнього року:</strong> показує, яким буде ваш щомісячний внесок у номінальній валюті протягом останнього року цілі після індексації на інфляцію.
+                </li>
+              </ul>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3">
+              <p class="fw-semibold mb-2"><i class="bi bi-graph-up-arrow me-1 text-primary"></i> Три сценарії інфляції та графік траєкторії</p>
+              <p class="mb-2">
+                Використовуючи статистичні бутстрап-оцінки на основі історичних даних інфляції (НБУ, Світового банку або StatBureau залежно від валюти), застосунок будує три сценарії:
+              </p>
+              <ul class="mb-2">
+                <li class="mb-1"><strong>Оптимістичний (нижня межа):</strong> траєкторія низької інфляції <span class="badge text-bg-success">зелений</span>.</li>
+                <li class="mb-1"><strong>Очікуваний (бутстрап-середнє):</strong> базовий прогноз середньої інфляції <span class="badge text-bg-primary">синій</span>.</li>
+                <li class="mb-0"><strong>Песимістичний (верхня межа):</strong> траєкторія високої інфляції <span class="badge text-bg-danger">червоний</span>.</li>
+              </ul>
+              <p class="mb-0">
+                Інтерактивний графік одночасно відображає <strong>зростання номінальної вартості цілі</strong> за трьома сценаріями та <strong>зменшення реальної купівельної спроможності</strong> ваших поточних заощаджень, якщо не робити додаткових внесків і не отримувати дохідності.
+              </p>
+            </div>
+
+            <!-- 6. Як оцінюються прив'язані рахунки -->
+            <h6 class="fw-bold text-primary mb-2 mt-4">6. Як оцінюються прив'язані рахунки</h6>
+            <ul class="mb-0">
+              <li class="mb-1"><strong>Готівкові та депозитні рахунки:</strong> оцінюються виключно за поточним балансом основного тіла; відсотки за депозитом не враховуються до моменту їх виплати.</li>
+              <li class="mb-1"><strong>Рахунки дорогоцінних металів (золото / срібло):</strong> оцінюються за фізичною вагою в грамах, помноженою на останню збережену облікову ціну НБУ за грам.</li>
+              <li class="mb-1"><strong>Конвертація валют:</strong> рахунки у валюті, відмінній від валюти цілі, автоматично конвертуються за офіційними курсами НБУ через крос-курс до гривні (UAH).</li>
+              <li class="mb-1"><strong>Неактивні рахунки:</strong> заморожені або закриті рахунки залишаються у списку розподілу цілі для довідки, але додають <code>0.00</code> до активного прогресу накопичень.</li>
+              <li class="mb-0"><strong>Перенесення частки при закритті депозиту:</strong> коли строковий депозит закривається після закінчення строку дії, його частка в цілі автоматично переноситься на готівковий рахунок-одержувач виплати.</li>
+            </ul>
           </div>
         </section>
 
